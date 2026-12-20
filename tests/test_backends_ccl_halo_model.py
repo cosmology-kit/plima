@@ -8,6 +8,7 @@ import numpy as np
 import pyccl as ccl
 import pytest
 
+from plima.backends.ccl.builder import build_ccl_ia_model
 from plima.backends.ccl.halo_model import (
     _evaluate_pk2d_grid,
     _pk2d_from_array,
@@ -437,3 +438,23 @@ def test_make_ccl_halo_model_windowed_power_spectra_rejects_invalid_grid_dimensi
             ia_power_spectra=dummy_ia_power_spectra,
             **kwargs,
         )
+
+
+def test_unified_halo_model_builder(
+    cosmo: ccl.Cosmology, k: np.ndarray, a: np.ndarray
+) -> None:
+    """Tests that the unified builder returns valid halo model IA spectra."""
+    z = 1.0 / a[::-1] - 1.0
+    result = build_ccl_ia_model(cosmo, "halo_model", z, k=k, a=a)
+
+    assert result["mode"] == "pk2d"
+    assert result["ia_bias"] is None
+    assert set(result["spectra"]) == {
+        "matter_intrinsic",
+        "intrinsic_intrinsic",
+    }
+
+    for spectrum in result["spectra"].values():
+        assert isinstance(spectrum, ccl.Pk2D)
+        values = spectrum(k, a)
+        assert np.all(np.isfinite(values))

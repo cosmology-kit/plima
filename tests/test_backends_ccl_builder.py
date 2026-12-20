@@ -258,9 +258,10 @@ def test_build_halo_model_delegates_to_halo_spectra_builder(
     spectra = {"ii": object(), "gi": object()}
     raw_result = {"spectra": spectra, "metadata": {"source": "halo_model"}}
 
-    def fake_make_ccl_halo_model_power_spectra(cosmo_arg, z_arg, **kwargs):
+    def fake_make_ccl_halo_model_power_spectra(cosmo_arg, *, k, a, **kwargs):
         assert cosmo_arg is cosmo
-        np.testing.assert_allclose(z_arg, z)
+        np.testing.assert_allclose(k, [0.1, 1.0])
+        np.testing.assert_allclose(a, [0.5, 1.0])
         assert kwargs == {"a1h": 0.01}
         return raw_result
 
@@ -278,13 +279,18 @@ def test_build_halo_model_delegates_to_halo_spectra_builder(
             _amplitude_with_z, "plima.models.halo_model"
         ),
         z=z,
+        k=np.array([0.1, 1.0]),
+        a=np.array([0.5, 1.0]),
         a1h=0.01,
     )
 
     assert result["family"] == "halo_model"
     assert result["mode"] == "pk2d"
     assert result["ia_bias"] is None
-    assert result["spectra"] == spectra
+    assert result["spectra"] == {
+        "matter_intrinsic": spectra["gi"],
+        "intrinsic_intrinsic": spectra["ii"],
+    }
     assert result["metadata"]["raw_backend_result"] == raw_result
 
 
@@ -606,7 +612,7 @@ def test_build_halo_model_ignores_model_function(monkeypatch) -> None:
     monkeypatch.setattr(
         builder,
         "make_ccl_halo_model_power_spectra",
-        lambda cosmo_arg, z_arg, **kwargs: raw_result,
+        lambda cosmo_arg, *, k, a, **kwargs: raw_result,
     )
 
     result = builder._build_halo_model(
@@ -617,9 +623,14 @@ def test_build_halo_model_ignores_model_function(monkeypatch) -> None:
             _amplitude_without_z, "plima.models.halo_model"
         ),
         z=z,
+        k=np.array([0.1, 1.0]),
+        a=np.array([0.5, 1.0]),
     )
 
-    assert result["spectra"] == spectra
+    assert result["spectra"] == {
+        "matter_intrinsic": spectra["gi"],
+        "intrinsic_intrinsic": spectra["ii"],
+    }
 
 
 def test_build_ccl_ia_model_uses_family_not_canonical_name(

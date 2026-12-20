@@ -231,13 +231,16 @@ def _build_halo_model(
     """Build custom CCL Pk2D spectra for halo model IA."""
     del model_function
 
-    result = make_ccl_halo_model_power_spectra(cosmo, z, **kwargs)
+    result = make_ccl_halo_model_power_spectra(cosmo, **kwargs)
 
     return _pk2d_model(
         model_name=model_name,
         canonical_model_name=canonical_model_name,
         family="halo_model",
-        spectra=result["spectra"],
+        spectra={
+            "matter_intrinsic": result["spectra"]["gi"],
+            "intrinsic_intrinsic": result["spectra"]["ii"],
+        },
         raw_backend_result=result,
     )
 
