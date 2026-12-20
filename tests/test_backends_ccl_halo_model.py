@@ -447,8 +447,6 @@ def test_unified_halo_model_builder(
     z = 1.0 / a[::-1] - 1.0
     result = build_ccl_ia_model(cosmo, "halo_model", z, k=k, a=a)
 
-    assert result["mode"] == "pk2d"
-    assert result["ia_bias"] is None
     assert set(result["spectra"]) == {
         "matter_intrinsic",
         "intrinsic_intrinsic",

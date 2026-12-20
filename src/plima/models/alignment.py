@@ -1,14 +1,8 @@
-"""Linear alignment intrinsic alignment models.
+"""Linear and nonlinear intrinsic alignment models.
 
-This module provides small composable functions for linear alignment LA
-intrinsic alignment calculations. The amplitude functions define different
-redshift, halo mass, or luminosity function dependent IA normalizations. The
-spectrum functions then convert those amplitudes into matter intrinsic and
-intrinsic intrinsic power spectra using the standard LA response.
-
-The functions are backend independent. They do not require CCL or any other
-cosmology package. Callers provide the linear matter power spectrum, growth
-factor, and cosmological density parameter explicitly.
+The alignment amplitudes and responses are independent of the matter
+power spectrum prescription. Linear alignment uses linear matter power,
+while nonlinear alignment uses nonlinear matter power.
 """
 
 from __future__ import annotations
@@ -35,14 +29,14 @@ from plima.utils.validators import (
 )
 
 __all__ = [
-    "la_amplitude",
-    "la_mass_amplitude",
-    "la_z_amplitude",
+    "alignment_amplitude",
+    "alignment_mass_amplitude",
+    "alignment_z_amplitude",
     "red_fraction_from_luminosity_functions",
-    "lf_la_amplitude",
-    "la_response",
-    "p_delta_i_la",
-    "p_ii_la",
+    "alignment_lf_amplitude",
+    "alignment_response",
+    "p_delta_i",
+    "p_ii",
 ]
 
 
@@ -54,12 +48,19 @@ __all__ = [
         "linear_alignment",
     ),
 )
-def la_amplitude(
+@register_ia_model(
+    "nla",
+    aliases=(
+        "constant_nla",
+        "nla_constant",
+    ),
+)
+def alignment_amplitude(
     z: ArrayLike,
     *,
     a_ia: float,
 ) -> NDArray[np.float64]:
-    """Return a constant LA amplitude on a redshift grid.
+    """Return a constant IA amplitude on a redshift grid.
 
     Args:
         z: Redshift values where the amplitude should be evaluated.
@@ -85,14 +86,22 @@ def la_amplitude(
         "linear_alignment_redshift",
     ),
 )
-def la_z_amplitude(
+@register_ia_model(
+    "nla_z",
+    aliases=(
+        "z_nla",
+        "redshift_nla",
+        "nla_redshift",
+    ),
+)
+def alignment_z_amplitude(
     z: ArrayLike,
     *,
     a_ia: float,
     b_ia: float,
     pivot_redshift: float = DEFAULT_PIVOT_REDSHIFT,
 ) -> NDArray[np.float64]:
-    """Return the KiDS style redshift dependent LA amplitude.
+    """Return the KiDS style redshift dependent IA amplitude.
 
     Args:
         z: Redshift values where the amplitude should be evaluated. Values
@@ -104,7 +113,7 @@ def la_z_amplitude(
             This may be negative, but must be greater than ``-1``.
 
     Returns:
-        Redshift dependent LA amplitude evaluated at ``z``.
+        Redshift dependent IA amplitude evaluated at ``z``.
 
     Raises:
         ValueError: If any redshift value is less than or equal to ``-1``.
@@ -134,7 +143,16 @@ def la_z_amplitude(
         "linear_alignment_mass",
     ),
 )
-def la_mass_amplitude(
+@register_ia_model(
+    "nla_m",
+    aliases=(
+        "m_nla",
+        "mass_nla",
+        "nla_mass",
+        "halo_mass_nla",
+    ),
+)
+def alignment_mass_amplitude(
     *,
     a_ia: float,
     red_fraction: ArrayLike,
@@ -142,7 +160,7 @@ def la_mass_amplitude(
     beta: float,
     pivot_halo_mass: float = DEFAULT_PIVOT_HALO_MASS,
 ) -> NDArray[np.float64]:
-    """Return a galaxy type and halo mass dependent LA amplitude.
+    """Return a galaxy type and halo mass dependent IA amplitude.
 
     Args:
         a_ia: Overall intrinsic alignment amplitude.
@@ -150,9 +168,10 @@ def la_mass_amplitude(
         halo_mass: Halo mass values.
         beta: Power law dependence of the IA amplitude on halo mass.
         pivot_halo_mass: Pivot halo mass used to normalize the mass scaling.
+            Defaults to the pivot halo mass used in arXiv:2409.15416 and arXiv:2503.19441.
 
     Returns:
-        LA amplitude weighted by red fraction and halo mass.
+        IA amplitude weighted by red fraction and halo mass.
 
     Raises:
         ValueError: If ``red_fraction`` is outside the interval from zero to one.
@@ -170,25 +189,25 @@ def la_mass_amplitude(
     return a_ia * red_fraction * (halo_mass / pivot_halo_mass) ** beta
 
 
-def la_response(
+def alignment_response(
     growth_factor: ArrayLike,
     omega_m: float,
     *,
     amplitude: ArrayLike | float,
     c1_rho_critical: float = C1_RHO_CRITICAL,
 ) -> NDArray[np.float64]:
-    """Return the LA response multiplying the linear matter power spectrum.
+    """Return the IA response multiplying the matter power spectrum.
 
     Args:
         growth_factor: Linear growth factor evaluated at the redshifts of
             interest.
         omega_m: Present day matter density fraction.
-        amplitude: LA amplitude. This may be a scalar or an array matching
+        amplitude: IA amplitude. This may be a scalar or an array matching
             the shape of ``growth_factor``.
-        c1_rho_critical: Conventional LA normalization ``C1 * rho_crit``.
+        c1_rho_critical: Conventional IA normalization ``C1 * rho_crit``.
 
     Returns:
-        LA response factor used in ``P_deltaI = response * P_linear``.
+        IA response factor used in ``P_deltaI = response * P_delta``.
 
     Raises:
         ValueError: If any growth factor value is not positive.
@@ -207,86 +226,80 @@ def la_response(
     return -amplitude * prefactor
 
 
-def p_delta_i_la(
-    linear_matter_power: ArrayLike,
+def p_delta_i(
+    matter_power: ArrayLike,
     growth_factor: ArrayLike,
     omega_m: float,
     *,
     amplitude: ArrayLike | float,
     c1_rho_critical: float = C1_RHO_CRITICAL,
 ) -> NDArray[np.float64]:
-    """Return the LA matter intrinsic power spectrum.
+    """Return the matter intrinsic power spectrum.
 
     Args:
-        linear_matter_power: Linear matter power spectrum values.
+        matter_power: Matter power spectrum values.
         growth_factor: Linear growth factor evaluated consistently with
-            ``linear_matter_power``.
+            ``matter_power``.
         omega_m: Present day matter density fraction.
-        amplitude: LA amplitude. This may be a scalar or an array matching
-            ``linear_matter_power``.
-        c1_rho_critical: Conventional LA normalization ``C1 * rho_crit``.
+        amplitude: IA amplitude. This may be a scalar or an array matching
+            ``matter_power``.
+        c1_rho_critical: Conventional IA normalization ``C1 * rho_crit``.
 
     Returns:
-        Matter intrinsic power spectrum predicted by the LA model.
+        Matter intrinsic power spectrum predicted by the alignment model.
 
     Raises:
-        ValueError: If any linear matter power value is not finite.
+        ValueError: If any matter power value is not finite.
         ValueError: If any growth factor value is not positive.
     """
-    linear_matter_power = as_finite_float_array(
-        linear_matter_power,
-        name="linear_matter_power",
-    )
+    matter_power = as_finite_float_array(matter_power, name="matter_power")
 
-    response = la_response(
+    response = alignment_response(
         growth_factor,
         omega_m,
         amplitude=amplitude,
         c1_rho_critical=c1_rho_critical,
     )
 
-    return response * linear_matter_power
+    return response * matter_power
 
 
-def p_ii_la(
-    linear_matter_power: ArrayLike,
+def p_ii(
+    matter_power: ArrayLike,
     growth_factor: ArrayLike,
     omega_m: float,
     *,
     amplitude: ArrayLike | float,
     c1_rho_critical: float = C1_RHO_CRITICAL,
 ) -> NDArray[np.float64]:
-    """Return the LA intrinsic intrinsic power spectrum.
+    """Return the intrinsic intrinsic power spectrum.
 
     Args:
-        linear_matter_power: Linear matter power spectrum values.
+        matter_power: Matter power spectrum values.
         growth_factor: Linear growth factor evaluated consistently with
-            ``linear_matter_power``.
+            ``matter_power``.
         omega_m: Present day matter density fraction.
-        amplitude: LA amplitude. This may be a scalar or an array matching
-            ``linear_matter_power``.
-        c1_rho_critical: Conventional LA normalization ``C1 * rho_crit``.
+        amplitude: IA amplitude. This may be a scalar or an array matching
+            ``matter_power``.
+        c1_rho_critical: Conventional IA normalization ``C1 * rho_crit``.
 
     Returns:
-        Intrinsic intrinsic power spectrum predicted by the LA model.
+        Intrinsic intrinsic power spectrum predicted by the alignment model.
 
     Raises:
-        ValueError: If any linear matter power value is not finite.
+        ValueError: If any matter power value is not finite.
         ValueError: If any growth factor value is not positive.
     """
-    linear_matter_power = as_finite_float_array(
-        linear_matter_power,
-        name="linear_matter_power",
-    )
+    matter_power = as_finite_float_array(matter_power, name="matter_power")
 
-    response = la_response(
+    response = alignment_response(
         growth_factor,
         omega_m,
         amplitude=amplitude,
         c1_rho_critical=c1_rho_critical,
     )
 
-    return response**2 * linear_matter_power
+    return response**2 * matter_power
 
 
 def red_fraction_from_luminosity_functions(
@@ -349,7 +362,16 @@ def red_fraction_from_luminosity_functions(
         "linear_alignment_luminosity_function",
     ),
 )
-def lf_la_amplitude(
+@register_ia_model(
+    "nla_lf",
+    aliases=(
+        "lf_nla",
+        "luminosity_nla",
+        "luminosity_function_nla",
+        "nla_luminosity_function",
+    ),
+)
+def alignment_lf_amplitude(
     z: ArrayLike,
     luminosity_weighted_average: ArrayLike,
     *,
@@ -360,7 +382,7 @@ def lf_la_amplitude(
     low_z_pivot: float = DEFAULT_LOW_Z_PIVOT_REDSHIFT,
     high_z_pivot: float = DEFAULT_HIGH_Z_PIVOT_REDSHIFT,
 ) -> NDArray[np.float64]:
-    """Return a luminosity function weighted LA amplitude.
+    """Return a luminosity function weighted IA amplitude.
 
     Args:
         z: Redshift values where the amplitude should be evaluated. Values
@@ -378,7 +400,7 @@ def lf_la_amplitude(
             applied. This may be negative, but must be greater than ``-1``.
 
     Returns:
-        Redshift, red fraction, and luminosity weighted LA amplitude.
+        Redshift, red fraction, and luminosity weighted IA amplitude.
 
     Raises:
         ValueError: If any redshift value is less than or equal to ``-1``.

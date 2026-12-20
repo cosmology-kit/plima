@@ -1,19 +1,25 @@
-"""Intrinsic-alignment model families."""
+"""Intrinsic alignment model families."""
 
-from plima.models.nla import (
-    C1_RHO_CRITICAL,
-    nla_amplitude,
-    nla_mass_amplitude,
-    nla_z_amplitude,
-    p_delta_i_nla,
-    p_ii_nla,
+from plima.models.alignment import (
+    alignment_amplitude,
+    alignment_lf_amplitude,
+    alignment_mass_amplitude,
+    alignment_response,
+    alignment_z_amplitude,
+    p_delta_i,
+    p_ii,
+    red_fraction_from_luminosity_functions,
 )
+from plima.utils.constants import C1_RHO_CRITICAL
 
 __all__ = [
     "C1_RHO_CRITICAL",
-    "nla_amplitude",
-    "nla_mass_amplitude",
-    "nla_z_amplitude",
-    "p_delta_i_nla",
-    "p_ii_nla",
+    "alignment_amplitude",
+    "alignment_lf_amplitude",
+    "alignment_mass_amplitude",
+    "alignment_response",
+    "alignment_z_amplitude",
+    "p_delta_i",
+    "p_ii",
+    "red_fraction_from_luminosity_functions",
 ]
