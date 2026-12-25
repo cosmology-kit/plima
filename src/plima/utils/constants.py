@@ -2,14 +2,21 @@
 
 from __future__ import annotations
 
+import numpy as np
+from astropy import constants as const
+from astropy import units as u
+
 C1 = 5.0e-14
 """Historical linear-alignment normalization in h^-2 M_sun^-1 Mpc^3."""
 
-RHO_CRITICAL_H2 = 2.775e11
+RHO_CRITICAL_H2 = (
+    3.0 * (100.0 * u.km / u.s / u.Mpc)**2
+    / (8.0 * np.pi * const.G)
+).to_value(u.Msun / u.Mpc**3)
 """Critical density today in h^2 M_sun Mpc^-3."""
 
-C1_RHO_CRITICAL = 0.0134
-"""Standard NLA intrinsic-alignment normalization convention."""
+C1_RHO_CRITICAL = C1 * RHO_CRITICAL_H2
+"""Dimensionless intrinsic alignment normalization."""
 
 DEFAULT_PIVOT_REDSHIFT = 0.62
 """Default pivot redshift from Joachimi et al. 2011, arXiv:1008.3491"""

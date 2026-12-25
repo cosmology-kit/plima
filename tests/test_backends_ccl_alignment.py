@@ -7,6 +7,7 @@ from numpy.typing import ArrayLike
 
 from plima.backends.ccl.alignment import make_ccl_alignment_power_spectra
 from plima.models.alignment import alignment_z_amplitude
+from plima.utils.constants import C1, C1_RHO_CRITICAL
 
 
 @pytest.fixture(scope="module")
@@ -125,3 +126,15 @@ def test_nla_matches_native_ccl(cosmo: ccl.Cosmology, b_ia: float) -> None:
     )
 
     np.testing.assert_allclose(gg + 2 * gi + ii, reference, rtol=1e-4, atol=0)
+
+
+def test_normalization_matches_ccl() -> None:
+    """Tests that the derived IA normalization agrees with CCL."""
+    expected = C1 * ccl.physical_constants.RHO_CRITICAL
+
+    np.testing.assert_allclose(
+        C1_RHO_CRITICAL,
+        expected,
+        rtol=1e-4,
+        atol=0.0,
+    )

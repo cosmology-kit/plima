@@ -1721,6 +1721,7 @@ wheels = [
 name = "plima"
 source = { editable = "." }
 dependencies = [
+    { name = "astropy" },
     { name = "fast-pt" },
     { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
@@ -1755,6 +1756,7 @@ plot = [
 
 [package.metadata]
 requires-dist = [
+    { name = "astropy" },
     { name = "cmasher", marker = "extra == 'docs'" },
     { name = "cmasher", marker = "extra == 'plot'" },
     { name = "fast-pt" },
