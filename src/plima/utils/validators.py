@@ -14,6 +14,7 @@ __all__ = [
     "validate_greater_than",
     "validate_fraction",
     "validate_grid",
+    "validate_matter_inputs",
 ]
 
 
@@ -201,3 +202,39 @@ def validate_grid(
             )
 
     return k, z
+
+
+def validate_matter_inputs(
+    matter_power: ArrayLike,
+    growth_factor: ArrayLike,
+) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
+    """Validate matter power and linear growth arrays.
+
+    Args:
+        matter_power: Matter power with shape (n_z, n_k).
+        growth_factor: Linear growth with shape (n_z,).
+
+    Returns:
+        Validated matter power and growth arrays.
+
+    Raises:
+        ValueError: If the arrays have invalid shapes or values.
+    """
+    matter_power = as_finite_float_array(matter_power, name="matter_power")
+    growth = as_finite_float_array(growth_factor, name="growth_factor")
+
+    validate_non_negative(matter_power, name="matter_power")
+    validate_positive(growth, name="growth_factor")
+
+    if (
+        matter_power.ndim != 2
+        or growth.ndim != 1
+        or matter_power.shape[0] != growth.size
+        or matter_power.size == 0
+    ):
+        raise ValueError(
+            "Expected matter_power with shape (n_z, n_k) "
+            "and growth_factor with shape (n_z,)."
+        )
+
+    return matter_power, growth

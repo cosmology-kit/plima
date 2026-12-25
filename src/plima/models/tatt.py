@@ -14,7 +14,11 @@ import numpy as np
 from numpy.typing import ArrayLike
 
 from plima.models.alignment import alignment_response
-from plima.models.model_registry import get_model, register_ia_model
+from plima.models.model_registry import (
+    get_model,
+    get_model_family,
+    register_ia_model,
+)
 from plima.utils.constants import C1_RHO_CRITICAL, DEFAULT_PIVOT_REDSHIFT
 from plima.utils.types import FloatArray
 from plima.utils.validators import (
@@ -29,7 +33,6 @@ __all__ = [
     "tt_amplitudes",
     "tatt_amplitudes",
     "tatt_normalized_coefficients",
-    "unity_ia_bias",
 ]
 
 
@@ -177,7 +180,7 @@ def tatt_normalized_coefficients(
         z: Redshift values.
         growth_factor: Linear growth factor evaluated at ``z``.
         omega_m: Matter density parameter for the cosmology.
-        model: Tidal alignment model: ta, tt, or tatt.
+        model: Registered TATT amplitude model.
         c1_rho_critical: IA normalization constant.
         omega_m_fid: Fiducial matter density parameter used by one ``c2``
             convention.
@@ -211,7 +214,7 @@ def tatt_normalized_coefficients(
     validate_positive(omega_m_fid, name="omega_m_fid")
     validate_positive(c1_rho_critical, name="c1_rho_critical")
 
-    if model not in ("ta", "tt", "tatt"):
+    if get_model_family(model) != "tatt":
         raise ValueError(f"Unsupported tidal alignment model {model!r}.")
 
     amplitudes = get_model(model)(z, **kwargs)
@@ -245,27 +248,3 @@ def tatt_normalized_coefficients(
         "c2": np.asarray(c2, dtype=np.float64),
         "cdelta": np.asarray(cdelta, dtype=np.float64),
     }
-
-
-def unity_ia_bias(
-    z: ArrayLike,
-) -> tuple[FloatArray, FloatArray]:
-    """Return a unity IA bias tuple.
-
-    This is useful when the IA amplitudes are already included at the PT power
-    spectrum level.
-
-    Args:
-        z: Redshift values.
-
-    Returns:
-        Tuple ``(z, ones)``.
-
-    Raises:
-        ValueError: If any redshift value is not finite.
-        ValueError: If any redshift value is less than or equal to ``-1``.
-    """
-    z = as_finite_float_array(z, name="z")
-    validate_greater_than(z, threshold=-1.0, name="z")
-
-    return z, np.ones_like(z, dtype=np.float64)

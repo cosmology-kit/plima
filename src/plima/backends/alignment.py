@@ -13,7 +13,7 @@ from plima.models.model_registry import get_model, get_model_family
 from plima.utils.types import FloatArray
 from plima.utils.validators import (
     as_finite_float_array,
-    validate_non_negative,
+    validate_matter_inputs,
 )
 
 __all__ = [
@@ -40,22 +40,10 @@ def alignment_power_spectra(
     Returns:
         Matter intrinsic and intrinsic intrinsic power spectrum arrays.
     """
-    matter_power = as_finite_float_array(matter_power, name="matter_power")
-    growth_factor = as_finite_float_array(growth_factor, name="growth_factor")
+    matter_power, growth_factor = validate_matter_inputs(
+        matter_power, growth_factor
+    )
     amplitude = as_finite_float_array(amplitude, name="amplitude")
-
-    validate_non_negative(matter_power, name="matter_power")
-
-    if (
-        matter_power.ndim != 2
-        or growth_factor.ndim != 1
-        or matter_power.shape[0] != growth_factor.size
-        or matter_power.size == 0
-    ):
-        raise ValueError(
-            "Expected matter_power with shape (n_z, n_k) "
-            "and growth_factor with shape (n_z,)."
-        )
 
     amplitude = np.broadcast_to(amplitude, growth_factor.shape)
 

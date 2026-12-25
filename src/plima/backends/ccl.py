@@ -9,7 +9,6 @@ import pyccl as ccl
 from numpy.typing import ArrayLike
 
 from plima.backends import camb, classy
-from plima.models.tatt import unity_ia_bias
 from plima.utils.converters import redshift_to_scale_factor
 from plima.utils.types import FloatArray
 from plima.utils.validators import (
@@ -198,7 +197,7 @@ def make_ccl_ia_only_wl_tracer(
         cosmo,
         dndz=(z, nz),
         has_shear=False,
-        ia_bias=unity_ia_bias(z),
+        ia_bias=(z, np.ones_like(z)),
         use_A_ia=False,
     )
 

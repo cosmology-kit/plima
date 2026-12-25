@@ -7,6 +7,7 @@ from numpy.typing import ArrayLike
 
 from plima import ia_power_spectra
 from plima.backends import ccl as ccl_backend
+from plima.backends.ccl import make_ccl_ia_only_wl_tracer
 from plima.models.alignment import alignment_z_amplitude
 from plima.utils.constants import C1, C1_RHO_CRITICAL
 
@@ -225,3 +226,19 @@ def test_make_ccl_ia_only_wl_tracer_rejects_mismatched_shapes(
 
     with pytest.raises(ValueError, match="nz must have the same shape as z"):
         ccl_backend.make_ccl_ia_only_wl_tracer(cosmo, z, nz)
+
+
+@pytest.mark.parametrize(
+    ("bad_z", "match"),
+    [
+        ([0.0, np.nan], "z must contain only finite values."),
+        ([0.0, -1.0], "z must contain only values greater than -1.0."),
+    ],
+)
+def test_ia_tracer_rejects_invalid_redshift(
+    bad_z: list[float],
+    match: str,
+) -> None:
+    """Tests that the intrinsic alignment tracer rejects invalid redshifts."""
+    with pytest.raises(ValueError, match=match):
+        make_ccl_ia_only_wl_tracer(None, bad_z, [1.0, 1.0])

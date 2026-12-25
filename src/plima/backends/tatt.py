@@ -15,7 +15,7 @@ from plima.utils.types import FloatArray
 from plima.utils.validators import (
     as_finite_float_array,
     validate_grid,
-    validate_non_negative,
+    validate_matter_inputs,
     validate_positive,
 )
 
@@ -170,28 +170,7 @@ def tatt_power_spectra(
     Raises:
         ValueError: If the input arrays have incompatible shapes.
     """
-    matter_power = as_finite_float_array(
-        matter_power,
-        name="matter_power",
-    )
-    growth = as_finite_float_array(
-        growth_factor,
-        name="growth_factor",
-    )
-
-    validate_positive(growth, name="growth_factor")
-    validate_non_negative(matter_power, name="matter_power")
-
-    if (
-        matter_power.ndim != 2
-        or growth.ndim != 1
-        or matter_power.shape[0] != growth.size
-        or matter_power.size == 0
-    ):
-        raise ValueError(
-            "Expected matter_power with shape (n_z, n_k) "
-            "and growth_factor with shape (n_z,)."
-        )
+    matter_power, growth = validate_matter_inputs(matter_power, growth_factor)
 
     nk = matter_power.shape[1]
 
