@@ -17,6 +17,10 @@ from plima.utils.types import FloatArray
 if TYPE_CHECKING:
     from camb.results import CAMBdata
 
+__all__ = [
+    "ia_power_spectra",
+]
+
 
 def ia_power_spectra(
     cosmo: CAMBdata,

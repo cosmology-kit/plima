@@ -15,6 +15,12 @@ from plima.utils.validators import (
     validate_positive,
 )
 
+__all__ = [
+    "alignment_grid",
+    "alignment_power_spectra",
+    "resolve_alignment_model",
+]
+
 
 def alignment_grid(
     k: ArrayLike,

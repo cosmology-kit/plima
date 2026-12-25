@@ -13,7 +13,7 @@ from plima.models.alignment import (
     alignment_z_amplitude,
     p_delta_i,
     p_ii,
-    red_fraction_from_luminosity_functions,
+    red_fraction_from_lumfunc,
 )
 from plima.models.model_registry import (
     get_model,
@@ -371,7 +371,7 @@ def test_red_fraction_lfkit_api() -> None:
     all_lf = object()
     z = np.array([0.0, 0.5, 1.0])
 
-    result = red_fraction_from_luminosity_functions(
+    result = red_fraction_from_lumfunc(
         z,
         red_lf=red_lf,
         all_lf=all_lf,
@@ -409,7 +409,7 @@ def test_red_fraction_bad_inputs(
     red_lf = FakeRedLuminosityFunction()
 
     with pytest.raises(ValueError, match=match):
-        red_fraction_from_luminosity_functions(
+        red_fraction_from_lumfunc(
             z,
             red_lf=red_lf,
             all_lf=object(),
@@ -443,7 +443,7 @@ def test_red_fraction_bad_value() -> None:
         fractions = BadFractions()
 
     with pytest.raises(ValueError, match="red_fraction"):
-        red_fraction_from_luminosity_functions(
+        red_fraction_from_lumfunc(
             [0.5],
             red_lf=BadRedLuminosityFunction(),
             all_lf=object(),

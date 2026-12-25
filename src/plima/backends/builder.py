@@ -13,6 +13,10 @@ from plima.backends.classy import ia_power_spectra as class_spectra
 from plima.models.model_registry import get_model
 from plima.utils.validators import as_finite_float_array
 
+__all__ = [
+    "ia_power_spectra",
+]
+
 
 def ia_power_spectra(
     cosmo: Any,

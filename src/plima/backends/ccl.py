@@ -9,6 +9,10 @@ from numpy.typing import ArrayLike
 from plima.backends.alignment import alignment_power_spectra
 from plima.utils.validators import as_finite_float_array
 
+__all__ = [
+    "make_ccl_alignment_power_spectra",
+]
+
 
 def make_ccl_alignment_power_spectra(
     cosmo: ccl.Cosmology,
