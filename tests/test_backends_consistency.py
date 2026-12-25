@@ -39,13 +39,14 @@ def cosmologies() -> Iterator[dict[str, Any]]:
         ombh2=omega_b * h**2,
         omch2=omega_c * h**2,
         mnu=0.0,
+        num_massive_neutrinos=0,
     )
 
     params.InitPower.set_params(As=a_s, ns=n_s)
 
     params.set_matter_power(
         redshifts=np.linspace(0.0, 3.0, 32),
-        kmax=10.0,
+        kmax=15.0,
     )
 
     params.NonLinear = camb.model.NonLinear_both
@@ -63,9 +64,11 @@ def cosmologies() -> Iterator[dict[str, Any]]:
             "Omega_cdm": omega_c,
             "A_s": a_s,
             "n_s": n_s,
+            "N_ur": 3.046,
+            "N_ncdm": 0,
             "output": "mPk",
             "non linear": "halofit",
-            "P_k_max_1/Mpc": 10.0,
+            "P_k_max_1/Mpc": 15.0,
             "z_max_pk": 3.5,
         }
     )
@@ -155,3 +158,159 @@ def test_backend_consistency(
             atol=0.0,
             err_msg=f"{backend}: {model}: {name}",
         )
+
+
+@pytest.mark.parametrize("backend", ["camb", "class"])
+@pytest.mark.parametrize("nonlinear", [False, True])
+@pytest.mark.parametrize(
+    ("a1", "a2", "a1delta"),
+    [
+        (0.0, 0.0, 0.0),
+        (1.5, 0.0, 0.0),
+        (0.0, 0.8, 0.0),
+        (0.0, 0.0, 0.6),
+        (1.5, 0.8, 0.6),
+        (-1.5, 0.8, -0.6),
+    ],
+    ids=[
+        "zero",
+        "alignment",
+        "torquing",
+        "density_weighting",
+        "mixed",
+        "mixed_signed",
+    ],
+)
+def test_tatt_backend_consistency(
+    cosmologies: dict[str, Any],
+    backend: str,
+    nonlinear: bool,
+    a1: float,
+    a2: float,
+    a1delta: float,
+) -> None:
+    """Tests that TATT spectra agree across cosmological backends."""
+    k = np.geomspace(1e-3, 5.0, 137)
+    z = np.linspace(0.0, 3.0, 37)
+    a = 1.0 / (1.0 + z[::-1])
+
+    options = {
+        "k": k,
+        "z": z,
+        "nonlinear": nonlinear,
+        "log10k_max": 1.0,
+        "a1": a1,
+        "a2": a2,
+        "a1delta": a1delta,
+        "return_ia_bb": True,
+    }
+
+    reference = ia_power_spectra(
+        cosmologies["ccl"],
+        "tatt",
+        **options,
+    )
+
+    actual = ia_power_spectra(
+        cosmologies[backend],
+        "tatt",
+        backend=backend,
+        **options,
+    )
+
+    assert (
+        set(actual)
+        == set(reference)
+        == {
+            "matter_intrinsic",
+            "intrinsic_intrinsic",
+            "intrinsic_intrinsic_bb",
+        }
+    )
+
+    for name, spectrum in reference.items():
+        expected = spectrum(k, a)[::-1]
+        values = actual[name]
+
+        assert values.shape == (z.size, k.size)
+        assert np.all(np.isfinite(values))
+
+        scale = np.max(np.abs(expected))
+
+        if scale == 0.0:
+            np.testing.assert_array_equal(values, 0.0)
+            continue
+
+        tolerance = 3e-3 if nonlinear else 1e-3
+
+        if name == "intrinsic_intrinsic_bb":
+            tolerance = 3e-4
+
+        np.testing.assert_allclose(
+            values,
+            expected,
+            rtol=0.0,
+            atol=tolerance * scale,
+            err_msg=f"{backend}: TATT: {name}",
+        )
+
+
+@pytest.mark.parametrize("backend", ["ccl", "camb", "class"])
+@pytest.mark.parametrize("nonlinear", [False, True])
+@pytest.mark.parametrize("amplitude", [-1.5, 0.0, 1.5])
+def test_tatt_alignment_limit(
+    cosmologies: dict[str, Any],
+    backend: str,
+    nonlinear: bool,
+    amplitude: float,
+) -> None:
+    """Tests that TATT reduces to LA or NLA for every backend."""
+    k = np.geomspace(1e-3, 5.0, 137)
+    z = np.linspace(0.0, 3.0, 37)
+    a = 1.0 / (1.0 + z[::-1])
+
+    cosmo = cosmologies[backend]
+
+    tatt = ia_power_spectra(
+        cosmo,
+        "tatt",
+        backend=backend,
+        k=k,
+        z=z,
+        nonlinear=nonlinear,
+        log10k_max=1.0,
+        a1=amplitude,
+        a2=0.0,
+        a1delta=0.0,
+        return_ia_bb=True,
+    )
+
+    alignment = ia_power_spectra(
+        cosmo,
+        "nla" if nonlinear else "la",
+        backend=backend,
+        k=k,
+        z=z,
+        a_ia=amplitude,
+    )
+
+    for name, expected in alignment.items():
+        actual = tatt[name]
+
+        if backend == "ccl":
+            actual = actual(k, a)
+            expected = expected(k, a)
+
+        np.testing.assert_allclose(
+            actual,
+            expected,
+            rtol=1e-12,
+            atol=1e-14,
+        )
+
+    bb = tatt["intrinsic_intrinsic_bb"]
+
+    if backend == "ccl":
+        bb = bb(k, a)
+
+    np.testing.assert_array_equal(bb, 0.0)

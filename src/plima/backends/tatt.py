@@ -2,10 +2,17 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 import numpy as np
 from fastpt import FASTPT
 from numpy.typing import ArrayLike
 
+from plima.backends.alignment import alignment_grid
+from plima.backends.camb import matter_inputs as camb_inputs
+from plima.backends.ccl import matter_inputs as ccl_inputs
+from plima.backends.classy import matter_inputs as class_inputs
+from plima.models.tatt import tatt_normalized_coefficients
 from plima.utils.types import FloatArray
 from plima.utils.validators import (
     as_finite_float_array,
@@ -15,6 +22,9 @@ from plima.utils.validators import (
 
 __all__ = [
     "tatt_templates",
+    "make_tatt_power_spectra",
+    "tatt_grid",
+    "interpolate_tatt_templates",
     "tatt_power_spectra",
 ]
 
@@ -246,3 +256,158 @@ def tatt_power_spectra(
         )
 
     return spectra
+
+
+def tatt_grid(
+    *,
+    log10k_min: float = -4.0,
+    log10k_max: float = 2.0,
+    nk_per_decade: int = 20,
+) -> FloatArray:
+    """Construct the internal logarithmic FAST-PT grid.
+
+    Args:
+        log10k_min: Minimum log10 wavenumber in inverse Mpc.
+        log10k_max: Maximum log10 wavenumber in inverse Mpc.
+        nk_per_decade: Number of samples per wavenumber decade.
+
+    Returns:
+        Increasing logarithmic grid with an even number of points.
+
+    Raises:
+        ValueError: If the grid parameters are invalid.
+    """
+    if (
+        not np.isfinite(log10k_min)
+        or not np.isfinite(log10k_max)
+        or log10k_min >= log10k_max
+    ):
+        raise ValueError("Invalid FAST-PT wavenumber limits.")
+
+    if not isinstance(nk_per_decade, (int, np.integer)) or nk_per_decade <= 0:
+        raise ValueError("nk_per_decade must be a positive integer.")
+
+    size = max(
+        4,
+        int(np.ceil((log10k_max - log10k_min) * nk_per_decade)),
+    )
+    size += size % 2
+
+    return np.logspace(log10k_min, log10k_max, size)
+
+
+def interpolate_tatt_templates(
+    k: FloatArray,
+    k_pt: FloatArray,
+    templates: dict[str, FloatArray],
+) -> dict[str, FloatArray]:
+    """Interpolate signed TATT templates onto an output grid.
+
+    Args:
+        k: Validated output wavenumbers in inverse Mpc.
+        k_pt: Internal FAST-PT wavenumbers in inverse Mpc.
+        templates: Present-day perturbation theory templates.
+
+    Returns:
+        Templates evaluated on the requested wavenumber grid.
+
+    Raises:
+        ValueError: If the output grid exceeds the internal grid.
+    """
+    if k[0] < k_pt[0] or k[-1] > k_pt[-1]:
+        raise ValueError("Requested grid lies outside the TATT power range.")
+
+    return {
+        name: np.interp(np.log(k), np.log(k_pt), values)
+        for name, values in templates.items()
+    }
+
+
+def make_tatt_power_spectra(
+    cosmo: Any,
+    *,
+    k: ArrayLike,
+    z: ArrayLike,
+    backend: str = "ccl",
+    nonlinear: bool = True,
+    log10k_min: float = -4.0,
+    log10k_max: float = 2.0,
+    nk_per_decade: int = 20,
+    growth_k: float = 0.01,
+    return_ia_bb: bool = False,
+    **kwargs: Any,
+) -> dict[str, FloatArray]:
+    """Evaluate TATT spectra using a cosmological backend.
+
+    Args:
+        cosmo: Cosmology or results object of the selected backend.
+        k: Increasing output wavenumbers in inverse Mpc.
+        z: Increasing nonnegative redshifts.
+        backend: Cosmological backend: ccl, camb, or class.
+        nonlinear: Whether to use nonlinear leading matter power.
+        log10k_min: Lower internal log10 wavenumber limit.
+        log10k_max: Upper internal log10 wavenumber limit.
+        nk_per_decade: Internal samples per wavenumber decade.
+        growth_k: CAMB reference wavenumber for linear growth.
+        return_ia_bb: Whether to include the intrinsic B-mode spectrum.
+        **kwargs: Physical TATT model parameters.
+
+    Returns:
+        Power spectrum arrays with shape (n_z, n_k) in Mpc cubed.
+    """
+    k, z = alignment_grid(k, z)
+
+    backends = {
+        "ccl": ccl_inputs,
+        "camb": camb_inputs,
+        "class": class_inputs,
+    }
+
+    if backend not in backends:
+        raise ValueError(f"Unsupported backend {backend!r}.")
+
+    inputs = backends[backend]
+    options = {"growth_k": growth_k} if backend == "camb" else {}
+
+    k_pt = tatt_grid(
+        log10k_min=log10k_min,
+        log10k_max=log10k_max,
+        nk_per_decade=nk_per_decade,
+    )
+
+    if k[0] < k_pt[0] or k[-1] > k_pt[-1]:
+        raise ValueError("Requested grid lies outside the TATT power range.")
+
+    linear_power, _, _ = inputs(
+        cosmo,
+        k=k_pt,
+        z=np.array([0.0]),
+        nonlinear=False,
+        **options,
+    )
+
+    templates = tatt_templates(k_pt, linear_power[0])
+    templates = interpolate_tatt_templates(k, k_pt, templates)
+
+    matter_power, growth, omega_m = inputs(
+        cosmo,
+        k=k,
+        z=z,
+        nonlinear=nonlinear,
+        **options,
+    )
+
+    coefficients = tatt_normalized_coefficients(
+        z,
+        growth_factor=growth,
+        omega_m=omega_m,
+        **kwargs,
+    )
+
+    return tatt_power_spectra(
+        matter_power,
+        growth,
+        templates,
+        **coefficients,
+        return_ia_bb=return_ia_bb,
+    )
