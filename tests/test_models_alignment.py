@@ -8,7 +8,7 @@ import pytest
 from plima.models.alignment import (
     alignment_amplitude,
     alignment_lf_amplitude,
-    alignment_luminosity_amplitude,
+    alignment_lum_amplitude,
     alignment_mass_amplitude,
     alignment_response,
     alignment_z_amplitude,
@@ -429,8 +429,8 @@ def test_alignment_negative_amplitude() -> None:
         ("nla_m", alignment_mass_amplitude),
         ("la_lf", alignment_lf_amplitude),
         ("nla_lf", alignment_lf_amplitude),
-        ("la_luminosity", alignment_luminosity_amplitude),
-        ("nla_luminosity", alignment_luminosity_amplitude),
+        ("la_lum", alignment_lum_amplitude),
+        ("nla_lum", alignment_lum_amplitude),
     ],
 )
 def test_alignment_registration(name, function) -> None:
@@ -507,7 +507,7 @@ def test_alignment_z_powerlaw_invalid_inputs(
 
 @pytest.mark.parametrize("beta", [-2.0, 0.0, 1.0, 2.0])
 @pytest.mark.parametrize("eta", [-1.0, 0.0, 1.0])
-def test_alignment_luminosity_formula(
+def test_alignment_lum_formula(
     beta: float,
     eta: float,
 ) -> None:
@@ -515,7 +515,7 @@ def test_alignment_luminosity_formula(
     z = np.array([0.0, 0.62, 1.0])
     ratio = np.array([0.5, 1.0, 2.0])
 
-    actual = alignment_luminosity_amplitude(
+    actual = alignment_lum_amplitude(
         z,
         a_ia=1.5,
         luminosity_ratio=ratio,
@@ -529,9 +529,9 @@ def test_alignment_luminosity_formula(
 
 
 @pytest.mark.parametrize("a_ia", [-2.0, 0.0, 2.0])
-def test_alignment_luminosity_pivot(a_ia: float) -> None:
+def test_alignment_lum_pivot(a_ia: float) -> None:
     """Tests that the amplitude equals a_ia at both pivots."""
-    actual = alignment_luminosity_amplitude(
+    actual = alignment_lum_amplitude(
         [0.62],
         a_ia=a_ia,
         luminosity_ratio=1.0,
@@ -542,11 +542,11 @@ def test_alignment_luminosity_pivot(a_ia: float) -> None:
     np.testing.assert_allclose(actual, [a_ia])
 
 
-def test_alignment_luminosity_redshift_limit() -> None:
+def test_alignment_lum_redshift_limit() -> None:
     """Tests that zero luminosity scaling recovers redshift alignment."""
     z = np.linspace(0.0, 2.0, 16)
 
-    actual = alignment_luminosity_amplitude(
+    actual = alignment_lum_amplitude(
         z,
         a_ia=1.5,
         luminosity_ratio=2.0,
@@ -559,9 +559,9 @@ def test_alignment_luminosity_redshift_limit() -> None:
     np.testing.assert_allclose(actual, expected)
 
 
-def test_alignment_luminosity_broadcasting() -> None:
+def test_alignment_lum_broadcasting() -> None:
     """Tests that luminosity ratios broadcast with redshift."""
-    actual = alignment_luminosity_amplitude(
+    actual = alignment_lum_amplitude(
         [0.0, 0.5, 1.0],
         a_ia=2.0,
         luminosity_ratio=3.0,
@@ -586,7 +586,7 @@ def test_alignment_luminosity_broadcasting() -> None:
         ("z", [-1.0]),
     ],
 )
-def test_alignment_luminosity_invalid_inputs(
+def test_alignment_lum_invalid_inputs(
     name: str,
     value: float | list[float],
 ) -> None:
@@ -603,4 +603,4 @@ def test_alignment_luminosity_invalid_inputs(
     parameters[name] = value
 
     with pytest.raises(ValueError, match=name):
-        alignment_luminosity_amplitude(**parameters)
+        alignment_lum_amplitude(**parameters)

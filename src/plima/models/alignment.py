@@ -37,7 +37,7 @@ __all__ = [
     "ia_amplitude",
     "alignment_amplitude",
     "alignment_mass_amplitude",
-    "alignment_luminosity_amplitude",
+    "alignment_lum_amplitude",
     "alignment_z_amplitude",
     "alignment_z_powerlaw_amplitude",
     "red_fraction_from_lumfunc",
@@ -150,9 +150,9 @@ def alignment_z_powerlaw_amplitude(
     return a_ia * ((1.0 + z) / (1.0 + pivot_redshift)) ** eta
 
 
-@register_ia_model("la_luminosity", family="la")
-@register_ia_model("nla_luminosity", family="nla")
-def alignment_luminosity_amplitude(
+@register_ia_model("la_lum", family="la")
+@register_ia_model("nla_lum", family="nla")
+def alignment_lum_amplitude(
     z: ArrayLike,
     *,
     a_ia: float,
