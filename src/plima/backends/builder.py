@@ -4,18 +4,17 @@ from __future__ import annotations
 
 from typing import Any
 
-from plima.backends.alignment import resolve_alignment_model
-from plima.backends.camb import ia_power_spectra as camb_spectra
-from plima.backends.ccl import make_ccl_alignment_power_spectra
-from plima.backends.ccl_halo_model import make_ccl_halo_model_power_spectra
-from plima.backends.ccl_tatt import make_ccl_tatt_power_spectra
-from plima.backends.classy import ia_power_spectra as class_spectra
+from plima.backends.alignment import (
+    alignment_grid,
+    alignment_power_spectra,
+    resolve_alignment_model,
+)
+from plima.backends.camb import matter_inputs as camb_inputs
+from plima.backends.classy import matter_inputs as class_inputs
 from plima.models.model_registry import get_model
 from plima.utils.validators import as_finite_float_array
 
-__all__ = [
-    "ia_power_spectra",
-]
+__all__ = ["ia_power_spectra"]
 
 
 def ia_power_spectra(
@@ -39,25 +38,32 @@ def ia_power_spectra(
     Raises:
         KeyError: If the model is not registered.
         ValueError: If the backend or model combination is unsupported.
+        TypeError: If required parameters are missing.
     """
     backend = backend.strip().lower()
     model = model.strip().lower()
 
     get_model(model)
 
-    if backend == "camb":
-        return camb_spectra(cosmo, model, **kwargs)
-
-    if backend == "class":
-        return class_spectra(cosmo, model, **kwargs)
-
-    if backend != "ccl":
+    if backend not in ("ccl", "camb", "class"):
         raise ValueError(f"Unsupported backend {backend!r}.")
 
-    if model == "tatt":
-        return make_ccl_tatt_power_spectra(cosmo, **kwargs)
+    if model in ("tatt", "halo_model"):
+        if backend != "ccl":
+            raise ValueError(f"{model!r} currently requires CCL.")
 
-    if model == "halo_model":
+        # CCL is an optional dependency.
+        if model == "tatt":
+            from plima.backends.ccl_tatt import (  # noqa: PLC0415
+                make_ccl_tatt_power_spectra,
+            )
+
+            return make_ccl_tatt_power_spectra(cosmo, **kwargs)
+
+        from plima.backends.ccl_halo_model import (  # noqa: PLC0415
+            make_ccl_halo_model_power_spectra,
+        )
+
         return make_ccl_halo_model_power_spectra(cosmo, **kwargs)
 
     if "z" not in kwargs:
@@ -65,13 +71,48 @@ def ia_power_spectra(
 
     z = as_finite_float_array(kwargs.pop("z"), name="z")
 
+    if backend == "ccl":
+        from plima.backends.ccl import (  # noqa: PLC0415
+            make_ccl_alignment_power_spectra,
+        )
+
+        nonlinear, amplitude = resolve_alignment_model(
+            model, z, **kwargs
+        )
+
+        return make_ccl_alignment_power_spectra(
+            cosmo,
+            z,
+            amplitude=amplitude,
+            nonlinear=nonlinear,
+        )
+
+    if "k" not in kwargs:
+        raise TypeError("Missing required parameter: k.")
+
+    k, z = alignment_grid(kwargs.pop("k"), z)
+
+    options = {}
+    if backend == "camb" and "growth_k" in kwargs:
+        options["growth_k"] = kwargs.pop("growth_k")
+
     nonlinear, amplitude = resolve_alignment_model(
         model, z, **kwargs
     )
 
-    return make_ccl_alignment_power_spectra(
+    inputs = camb_inputs if backend == "camb" else class_inputs
+
+    matter_power, growth, omega_m = inputs(
         cosmo,
-        z,
-        amplitude=amplitude,
+        k=k,
+        z=z,
         nonlinear=nonlinear,
+        **options,
+    )
+
+    return alignment_power_spectra(
+        matter_power,
+        growth,
+        omega_m,
+        amplitude=amplitude,
     )

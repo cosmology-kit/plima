@@ -36,6 +36,8 @@ dependencies = [
   "pybinny",
   "pyccl",
   "fast-pt",
+  "camb>=2.0.4",
+  "classy>=3.4.5.0",
 ]
 
 [project.optional-dependencies]

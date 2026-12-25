@@ -2,57 +2,42 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 import numpy as np
 from numpy.typing import ArrayLike
 
-from plima.backends.alignment import (
-    alignment_grid,
-    alignment_power_spectra,
-    resolve_alignment_model,
-)
 from plima.utils.types import FloatArray
 
 if TYPE_CHECKING:
     from camb.results import CAMBdata
 
 __all__ = [
-    "ia_power_spectra",
+    "matter_inputs",
 ]
 
 
-def ia_power_spectra(
+def matter_inputs(
     cosmo: CAMBdata,
-    model: str,
     *,
     k: ArrayLike,
     z: ArrayLike,
-    amplitude: ArrayLike | float | None = None,
+    nonlinear: bool,
     growth_k: float = 0.01,
-    **kwargs: Any,
-) -> dict[str, FloatArray]:
-    """Return intrinsic alignment spectra using CAMB results.
+) -> tuple[FloatArray, FloatArray, float]:
+    """Extract cosmological inputs from CAMB.
 
     Args:
-        cosmo: CAMB results with matter power spectra calculated.
-        model: Registered LA or NLA model name.
-        k: Wavenumbers in inverse Mpc.
-        z: Redshifts.
-        amplitude: Optional explicit alignment amplitude.
-        growth_k: Reference wavenumber in inverse Mpc used to
-            estimate the normalized linear growth factor.
-        **kwargs: Physical amplitude model parameters.
+        cosmo: Computed CAMB cosmology.
+        k: Validated wavenumbers in inverse Mpc.
+        z: Validated redshifts.
+        nonlinear: Whether to use nonlinear matter power.
+        growth_k: Reference wavenumber for normalized linear growth.
 
     Returns:
-        Intrinsic alignment spectra in Mpc cubed with shape (n_z, n_k).
+        Matter power in Mpc cubed, normalized growth factor, and
+        present day matter density fraction.
     """
-    k, z = alignment_grid(k, z)
-
-    nonlinear, amplitude = resolve_alignment_model(
-        model, z, amplitude=amplitude, **kwargs
-    )
-
     if not np.isfinite(growth_k) or growth_k <= 0:
         raise ValueError("growth_k must be finite and positive.")
 
@@ -89,9 +74,4 @@ def ia_power_spectra(
 
     matter_power = power.P(z, k, grid=True)
 
-    return alignment_power_spectra(
-        matter_power,
-        growth,
-        omega_m,
-        amplitude=amplitude,
-    )
+    return matter_power, growth, omega_m
