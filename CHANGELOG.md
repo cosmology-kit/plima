@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Separate physical model parameterizations from numerical backend calculations.
+- Extend automatic model registration across all model families.
+- Consolidate cosmological backend dispatch and matter power extraction.
+- Unify CCL power spectrum construction and grid validation.
+- Eliminate repeated halo model parameter evaluations.
+- Remove redundant spectrum helpers and unused typing aliases.
+- Consolidate numerical validation and coordinate conversions.
+- Expand the top-level scientific API and simplify package initializers.
+- Add regression tests for custom models and public API consistency.
+
 - Unify halo model calculations across CCL, CAMB and CLASS.
 - Preserve external matter power spectra and their normalization.
 - Support standard thermal massive neutrinos in halo model adapters.
