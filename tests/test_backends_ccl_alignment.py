@@ -1,0 +1,127 @@
+"""Tests for CCL linear and nonlinear alignment power spectra."""
+
+import numpy as np
+import pyccl as ccl
+import pytest
+from numpy.typing import ArrayLike
+
+from plima.backends.ccl.alignment import make_ccl_alignment_power_spectra
+from plima.models.alignment import alignment_z_amplitude
+
+
+@pytest.fixture(scope="module")
+def cosmo() -> ccl.Cosmology:
+    """Return a cosmology with nonlinear matter power."""
+    return ccl.CosmologyVanillaLCDM(
+        transfer_function="bbks",
+        matter_power_spectrum="halofit",
+    )
+
+
+@pytest.mark.parametrize("nonlinear", [False, True])
+@pytest.mark.parametrize("amplitude", [-1.5, 0.0, 1.5])
+def test_alignment_spectra(
+    cosmo: ccl.Cosmology, nonlinear: bool, amplitude: float
+) -> None:
+    """Tests that alignment spectra match the analytical predictions."""
+    z = np.linspace(0, 3, 100)
+    k = np.geomspace(1e-3, 10, 50)
+    a = 0.7
+
+    spectra = make_ccl_alignment_power_spectra(
+        cosmo, z, amplitude=amplitude, nonlinear=nonlinear
+    )
+
+    pk = (
+        cosmo.nonlin_matter_power(k, a)
+        if nonlinear
+        else cosmo.linear_matter_power(k, a)
+    )
+
+    response = (
+        -amplitude
+        * 5e-14
+        * ccl.physical_constants.RHO_CRITICAL
+        * cosmo["Omega_m"]
+        / cosmo.growth_factor(a)
+    )
+
+    np.testing.assert_allclose(
+        spectra["matter_intrinsic"](k, a),
+        response * pk,
+        rtol=1e-5,
+        atol=1e-12,
+    )
+    np.testing.assert_allclose(
+        spectra["intrinsic_intrinsic"](k, a),
+        response**2 * pk,
+        rtol=1e-5,
+        atol=1e-12,
+    )
+
+
+@pytest.mark.parametrize(
+    "z",
+    [
+        [],
+        [0.5],
+        [-0.1, 0.5],
+        [0.0, np.nan],
+        [0.5, 0.0],
+        [0.5, 0.5],
+        [[0.0, 0.5]],
+    ],
+)
+def test_invalid_redshift(cosmo: ccl.Cosmology, z: ArrayLike) -> None:
+    """Tests that alignment spectra reject invalid redshift grids."""
+    with pytest.raises(ValueError):
+        make_ccl_alignment_power_spectra(cosmo, z, amplitude=1.0)
+
+
+@pytest.mark.parametrize("amplitude", [[], [1.0, 2.0, 3.0], np.nan, np.inf])
+def test_invalid_amplitude(cosmo: ccl.Cosmology, amplitude: ArrayLike) -> None:
+    """Tests that alignment spectra reject invalid amplitudes."""
+    with pytest.raises(ValueError):
+        make_ccl_alignment_power_spectra(
+            cosmo, [0.0, 1.0], amplitude=amplitude
+        )
+
+
+@pytest.mark.parametrize("b_ia", [0.0, 1.1])
+def test_nla_matches_native_ccl(cosmo: ccl.Cosmology, b_ia: float) -> None:
+    """Tests that explicit NLA spectra reproduce native CCL shear spectra."""
+    z = np.linspace(0, 3, 300)
+    ell = np.geomspace(20, 2000, 30)
+    nz = z**2 * np.exp(-(((z - 0.5) / 0.2) ** 2))
+    amplitude = alignment_z_amplitude(z, a_ia=1.5, b_ia=b_ia)
+
+    spectra = make_ccl_alignment_power_spectra(cosmo, z, amplitude=amplitude)
+
+    native = ccl.WeakLensingTracer(cosmo, dndz=(z, nz), ia_bias=(z, amplitude))
+    shear = ccl.WeakLensingTracer(cosmo, dndz=(z, nz))
+    intrinsic = ccl.WeakLensingTracer(
+        cosmo,
+        dndz=(z, nz),
+        has_shear=False,
+        ia_bias=(z, np.ones_like(z)),
+        use_A_ia=False,
+    )
+
+    reference = ccl.angular_cl(cosmo, native, native, ell)
+    gg = ccl.angular_cl(cosmo, shear, shear, ell)
+    gi = ccl.angular_cl(
+        cosmo,
+        shear,
+        intrinsic,
+        ell,
+        p_of_k_a=spectra["matter_intrinsic"],
+    )
+    ii = ccl.angular_cl(
+        cosmo,
+        intrinsic,
+        intrinsic,
+        ell,
+        p_of_k_a=spectra["intrinsic_intrinsic"],
+    )
+
+    np.testing.assert_allclose(gg + 2 * gi + ii, reference, rtol=1e-4, atol=0)

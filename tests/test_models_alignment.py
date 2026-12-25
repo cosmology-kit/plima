@@ -1,54 +1,53 @@
-"""Unit tests for ``plima.models.nla``."""
+"""Unit tests for ``plima.models.alignment``."""
 
 from __future__ import annotations
 
 import numpy as np
 import pytest
 
+from plima.models.alignment import (
+    alignment_amplitude,
+    alignment_lf_amplitude,
+    alignment_mass_amplitude,
+    alignment_response,
+    alignment_z_amplitude,
+    p_delta_i,
+    p_ii,
+    red_fraction_from_luminosity_functions,
+)
 from plima.models.model_registry import (
     get_model,
-    list_model_aliases,
     list_models,
-)
-from plima.models.nla import (
-    lf_nla_amplitude,
-    nla_amplitude,
-    nla_mass_amplitude,
-    nla_response,
-    nla_z_amplitude,
-    p_delta_i_nla,
-    p_ii_nla,
-    red_fraction_from_luminosity_functions,
 )
 from plima.utils.constants import C1_RHO_CRITICAL, DEFAULT_PIVOT_HALO_MASS
 from plima.utils.converters import redshift_to_scale_factor
 
 
-def test_nla_const_shape() -> None:
-    """Tests that constant NLA returns the input shape."""
+def test_alignment_const_shape() -> None:
+    """Tests that constant alignment returns the input shape."""
     z = np.array([0.0, 0.5, 1.0])
 
-    result = nla_amplitude(z, a_ia=1.7)
+    result = alignment_amplitude(z, a_ia=1.7)
 
     expected = np.array([1.7, 1.7, 1.7])
     np.testing.assert_allclose(result, expected)
     assert result.shape == z.shape
 
 
-def test_nla_const_bad_z() -> None:
-    """Tests that constant NLA rejects bad redshift values."""
+def test_alignment_const_bad_z() -> None:
+    """Tests that constant alignment rejects bad redshift values."""
     with pytest.raises(ValueError, match="z"):
-        nla_amplitude([0.0, np.nan], a_ia=1.0)
+        alignment_amplitude([0.0, np.nan], a_ia=1.0)
 
 
-def test_nla_z_formula() -> None:
-    """Tests that redshift NLA matches the scale factor formula."""
+def test_alignment_z_formula() -> None:
+    """Tests that redshift alignment matches the scale factor formula."""
     z = np.array([0.0, 0.5, 1.0])
     a_ia = 1.2
     b_ia = -0.4
     pivot_redshift = 0.3
 
-    result = nla_z_amplitude(
+    result = alignment_z_amplitude(
         z,
         a_ia=a_ia,
         b_ia=b_ia,
@@ -62,9 +61,9 @@ def test_nla_z_formula() -> None:
     np.testing.assert_allclose(result, expected)
 
 
-def test_nla_z_pivot() -> None:
-    """Tests that redshift NLA equals a_ia at the pivot."""
-    result = nla_z_amplitude(
+def test_alignment_z_pivot() -> None:
+    """Tests that redshift alignment equals a_ia at the pivot."""
+    result = alignment_z_amplitude(
         [0.62],
         a_ia=2.3,
         b_ia=10.0,
@@ -75,16 +74,16 @@ def test_nla_z_pivot() -> None:
 
 
 @pytest.mark.parametrize("bad_z", [[-1.0], [-1.1]])
-def test_nla_z_bad_z(bad_z: list[float]) -> None:
-    """Tests that redshift NLA rejects redshift below the limit."""
+def test_alignment_z_bad_z(bad_z: list[float]) -> None:
+    """Tests that redshift alignment rejects redshift below the limit."""
     with pytest.raises(ValueError, match="z"):
-        nla_z_amplitude(bad_z, a_ia=1.0, b_ia=0.0)
+        alignment_z_amplitude(bad_z, a_ia=1.0, b_ia=0.0)
 
 
-def test_nla_z_bad_pivot() -> None:
-    """Tests that redshift NLA rejects a bad pivot redshift."""
+def test_alignment_z_bad_pivot() -> None:
+    """Tests that redshift alignment rejects a bad pivot redshift."""
     with pytest.raises(ValueError, match="pivot_redshift"):
-        nla_z_amplitude(
+        alignment_z_amplitude(
             [0.0, 0.5],
             a_ia=1.0,
             b_ia=0.0,
@@ -92,8 +91,8 @@ def test_nla_z_bad_pivot() -> None:
         )
 
 
-def test_nla_mass_formula() -> None:
-    """Tests that mass NLA matches fraction and mass scaling."""
+def test_alignment_mass_formula() -> None:
+    """Tests that mass alignment matches fraction and mass scaling."""
     red_fraction = np.array([0.2, 0.5, 1.0])
     halo_mass = np.array(
         [
@@ -103,7 +102,7 @@ def test_nla_mass_formula() -> None:
         ],
     )
 
-    result = nla_mass_amplitude(
+    result = alignment_mass_amplitude(
         a_ia=1.5,
         red_fraction=red_fraction,
         halo_mass=halo_mass,
@@ -115,9 +114,9 @@ def test_nla_mass_formula() -> None:
     np.testing.assert_allclose(result, expected)
 
 
-def test_nla_mass_scalar() -> None:
-    """Tests that mass NLA accepts scalar like inputs."""
-    result = nla_mass_amplitude(
+def test_alignment_mass_scalar() -> None:
+    """Tests that mass alignment accepts scalar like inputs."""
+    result = alignment_mass_amplitude(
         a_ia=2.0,
         red_fraction=0.25,
         halo_mass=2.0 * DEFAULT_PIVOT_HALO_MASS,
@@ -146,15 +145,15 @@ def test_nla_mass_scalar() -> None:
         ([0.1, 0.5], [1.0e13, 2.0e13], 0.0, "pivot_halo_mass"),
     ],
 )
-def test_nla_mass_bad_inputs(
+def test_alignment_mass_bad_inputs(
     red_fraction: list[float],
     halo_mass: list[float],
     pivot_halo_mass: float,
     match: str,
 ) -> None:
-    """Tests that mass NLA rejects invalid inputs."""
+    """Tests that mass alignment rejects invalid inputs."""
     with pytest.raises(ValueError, match=match):
-        nla_mass_amplitude(
+        alignment_mass_amplitude(
             a_ia=1.0,
             red_fraction=red_fraction,
             halo_mass=halo_mass,
@@ -164,22 +163,22 @@ def test_nla_mass_bad_inputs(
 
 
 def test_response_formula() -> None:
-    """Tests that NLA response matches the standard prefactor."""
+    """Tests that alignment response matches the standard prefactor."""
     growth_factor = np.array([1.0, 0.8, 0.5])
     amplitude = np.array([1.0, 2.0, 3.0])
     omega_m = 0.3
 
-    result = nla_response(growth_factor, omega_m, amplitude=amplitude)
+    result = alignment_response(growth_factor, omega_m, amplitude=amplitude)
 
     expected = -amplitude * C1_RHO_CRITICAL * omega_m / growth_factor
     np.testing.assert_allclose(result, expected)
 
 
 def test_response_scalar_amp() -> None:
-    """Tests that NLA response broadcasts scalar amplitude."""
+    """Tests that alignment response broadcasts scalar amplitude."""
     growth_factor = np.array([1.0, 0.5])
 
-    result = nla_response(growth_factor, 0.3, amplitude=2.0)
+    result = alignment_response(growth_factor, 0.3, amplitude=2.0)
 
     expected = -2.0 * C1_RHO_CRITICAL * 0.3 / growth_factor
     np.testing.assert_allclose(result, expected)
@@ -201,9 +200,9 @@ def test_response_bad_inputs(
     c1_rho_critical: float,
     match: str,
 ) -> None:
-    """Tests that NLA response rejects invalid inputs."""
+    """Tests that alignment response rejects invalid inputs."""
     with pytest.raises(ValueError, match=match):
-        nla_response(
+        alignment_response(
             growth_factor,
             omega_m,
             amplitude=amplitude,
@@ -218,14 +217,14 @@ def test_p_delta_i_formula() -> None:
     amplitude = np.array([1.0, 2.0, 3.0])
     omega_m = 0.3
 
-    result = p_delta_i_nla(
+    result = p_delta_i(
         matter_power,
         growth_factor,
         omega_m,
         amplitude=amplitude,
     )
 
-    expected = nla_response(growth_factor, omega_m, amplitude=amplitude)
+    expected = alignment_response(growth_factor, omega_m, amplitude=amplitude)
     expected *= matter_power
     np.testing.assert_allclose(result, expected)
 
@@ -237,22 +236,22 @@ def test_p_ii_formula() -> None:
     amplitude = np.array([1.0, 2.0, 3.0])
     omega_m = 0.3
 
-    result = p_ii_nla(
+    result = p_ii(
         matter_power,
         growth_factor,
         omega_m,
         amplitude=amplitude,
     )
 
-    response = nla_response(growth_factor, omega_m, amplitude=amplitude)
+    response = alignment_response(growth_factor, omega_m, amplitude=amplitude)
     expected = response**2 * matter_power
     np.testing.assert_allclose(result, expected)
 
 
 def test_spectra_bad_power() -> None:
-    """Tests that NLA spectra reject bad matter power."""
+    """Tests that alignment spectra reject bad matter power."""
     with pytest.raises(ValueError, match="matter_power"):
-        p_delta_i_nla(
+        p_delta_i(
             [1.0, np.nan],
             [1.0, 0.8],
             0.3,
@@ -260,7 +259,7 @@ def test_spectra_bad_power() -> None:
         )
 
     with pytest.raises(ValueError, match="matter_power"):
-        p_ii_nla(
+        p_ii(
             [1.0, np.nan],
             [1.0, 0.8],
             0.3,
@@ -268,13 +267,13 @@ def test_spectra_bad_power() -> None:
         )
 
 
-def test_lf_nla_formula() -> None:
-    """Tests that LF NLA matches luminosity and redshift scaling."""
+def test_alignment_lf_formula() -> None:
+    """Tests that LF alignment matches luminosity and redshift scaling."""
     z = np.array([0.2, 0.5, 1.2])
     luminosity_weighted_average = np.array([1.0, 1.5, 2.0])
     red_fraction = np.array([0.4, 0.6, 0.8])
 
-    result = lf_nla_amplitude(
+    result = alignment_lf_amplitude(
         z,
         luminosity_weighted_average,
         a_ia=2.0,
@@ -293,12 +292,12 @@ def test_lf_nla_formula() -> None:
     np.testing.assert_allclose(result, expected)
 
 
-def test_lf_nla_default() -> None:
-    """Tests that LF NLA defaults to luminosity weighted amplitude."""
+def test_alignment_lf_default() -> None:
+    """Tests that LF alignment defaults to luminosity weighted amplitude."""
     z = np.array([0.1, 0.5, 1.0])
     luminosity_weighted_average = np.array([0.8, 1.0, 1.2])
 
-    result = lf_nla_amplitude(
+    result = alignment_lf_amplitude(
         z,
         luminosity_weighted_average,
         a_ia=1.5,
@@ -318,16 +317,16 @@ def test_lf_nla_default() -> None:
         ([0.5], 0.5, 0.3, -1.0, "high_z_pivot"),
     ],
 )
-def test_lf_nla_bad_inputs(
+def test_alignment_lf_bad_inputs(
     z: list[float],
     red_fraction: float,
     low_z_pivot: float,
     high_z_pivot: float,
     match: str,
 ) -> None:
-    """Tests that LF NLA rejects invalid inputs."""
+    """Tests that LF alignment rejects invalid inputs."""
     with pytest.raises(ValueError, match=match):
-        lf_nla_amplitude(
+        alignment_lf_amplitude(
             z,
             [1.0],
             a_ia=1.0,
@@ -453,68 +452,41 @@ def test_red_fraction_bad_value() -> None:
         )
 
 
-def test_registry_discovers() -> None:
-    """Tests that the registry discovers NLA models and aliases."""
-    models = list_models()
-
-    assert "nla" in models
-    assert "constant_nla" in models
-    assert "nla_z" in models
-    assert "redshift_nla" in models
-    assert "nla_m" in models
-    assert "halo_mass_nla" in models
-    assert "nla_lf" in models
-    assert "luminosity_function_nla" in models
-
-
-def test_registry_functions() -> None:
-    """Tests that the registry returns registered model functions."""
-    assert get_model("nla") is nla_amplitude
-    assert get_model("constant_nla") is nla_amplitude
-    assert get_model("nla_z") is nla_z_amplitude
-    assert get_model("redshift_nla") is nla_z_amplitude
-    assert get_model("nla_m") is nla_mass_amplitude
-    assert get_model("halo_mass_nla") is nla_mass_amplitude
-    assert get_model("nla_lf") is lf_nla_amplitude
-    assert get_model("luminosity_function_nla") is lf_nla_amplitude
-
-
-def test_registry_canonical() -> None:
-    """Tests that the registry lists canonical names without aliases."""
-    models = list_models(include_aliases=False)
-
-    assert "nla" in models
-    assert "nla_z" in models
-    assert "nla_m" in models
-    assert "nla_lf" in models
-
-    assert "constant_nla" not in models
-    assert "redshift_nla" not in models
-    assert "halo_mass_nla" not in models
-    assert "luminosity_function_nla" not in models
-
-
-def test_registry_aliases() -> None:
-    """Tests that the registry lists aliases by canonical name."""
-    aliases = list_model_aliases()
-
-    assert aliases["nla"] == ("constant_nla", "nla_constant")
-    assert aliases["nla_z"] == ("z_nla", "redshift_nla", "nla_redshift")
-    assert aliases["nla_m"] == (
-        "m_nla",
-        "mass_nla",
-        "nla_mass",
-        "halo_mass_nla",
-    )
-    assert aliases["nla_lf"] == (
-        "lf_nla",
-        "luminosity_nla",
-        "luminosity_function_nla",
-        "nla_luminosity_function",
-    )
-
-
 def test_registry_unknown() -> None:
     """Tests that unknown registry keys raise a helpful error."""
     with pytest.raises(KeyError, match="Unknown model"):
         get_model("not_a_real_model")
+
+
+def test_alignment_mass_broadcasting() -> None:
+    """Tests that mass alignment broadcasts scalar red fractions."""
+    mass = DEFAULT_PIVOT_HALO_MASS * np.array([1.0, 2.0])
+    result = alignment_mass_amplitude(
+        a_ia=2.0, red_fraction=0.5, halo_mass=mass, beta=1.0
+    )
+    np.testing.assert_allclose(result, [1.0, 2.0])
+
+
+def test_alignment_negative_amplitude() -> None:
+    """Tests that alignment responses support negative amplitudes."""
+    result = alignment_response([1.0, 0.5], 0.3, amplitude=-1.0)
+    assert np.all(result > 0)
+
+
+@pytest.mark.parametrize(
+    ("name", "function"),
+    [
+        ("la", alignment_amplitude),
+        ("nla", alignment_amplitude),
+        ("la_z", alignment_z_amplitude),
+        ("nla_z", alignment_z_amplitude),
+        ("la_m", alignment_mass_amplitude),
+        ("nla_m", alignment_mass_amplitude),
+        ("la_lf", alignment_lf_amplitude),
+        ("nla_lf", alignment_lf_amplitude),
+    ],
+)
+def test_alignment_registration(name, function) -> None:
+    """Tests that alignment models are registered correctly."""
+    assert name in list_models()
+    assert get_model(name) is function

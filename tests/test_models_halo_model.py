@@ -10,7 +10,6 @@ import pytest
 from plima.models.halo_model import halo_model_ia_parameters
 from plima.models.model_registry import (
     get_model,
-    list_model_aliases,
     list_models,
 )
 from plima.utils.constants import DEFAULT_PIVOT_REDSHIFT
@@ -93,29 +92,6 @@ def test_halo_model_ia_parameters_uses_default_pivot_redshift() -> None:
 
     np.testing.assert_allclose(parameters["a_ia"], np.array([2.4]))
     np.testing.assert_allclose(parameters["a1h"], np.array([0.8]))
-
-
-def test_halo_model_ia_parameters_includes_transition_scales() -> None:
-    """Tests that halo model IA parameters include optional transition scales."""
-    z = np.array([0.1, 0.4, 0.9])
-
-    parameters = halo_model_ia_parameters(
-        z,
-        k_1h=2.5,
-        k_2h=4.0,
-    )
-
-    assert set(parameters) == {"a_ia", "a1h", "b", "k_1h", "k_2h"}
-    np.testing.assert_allclose(parameters["k_1h"], np.full_like(z, 2.5))
-    np.testing.assert_allclose(parameters["k_2h"], np.full_like(z, 4.0))
-
-
-def test_halo_model_ia_parameters_omits_transition_scales_by_default() -> None:
-    """Tests that halo model IA parameters omit transition scales by default."""
-    parameters = halo_model_ia_parameters([0.1, 0.4, 0.9])
-
-    assert "k_1h" not in parameters
-    assert "k_2h" not in parameters
 
 
 @pytest.mark.parametrize(
@@ -219,29 +195,6 @@ def test_halo_model_ia_parameters_accepts_negative_amplitudes() -> None:
     np.testing.assert_allclose(parameters["b"], np.full_like(z, -1.7))
 
 
-def test_halo_model_ia_parameters_transition_scales_follow_input_shape() -> (
-    None
-):
-    """Tests that halo model IA transition scales follow the redshift shape."""
-    z = np.array(
-        [
-            [0.1, 0.2, 0.3],
-            [0.4, 0.5, 0.6],
-        ],
-    )
-
-    parameters = halo_model_ia_parameters(
-        z,
-        k_1h=1.5,
-        k_2h=2.5,
-    )
-
-    np.testing.assert_allclose(parameters["k_1h"], np.full_like(z, 1.5))
-    np.testing.assert_allclose(parameters["k_2h"], np.full_like(z, 2.5))
-    assert parameters["k_1h"].shape == z.shape
-    assert parameters["k_2h"].shape == z.shape
-
-
 @pytest.mark.parametrize(
     ("kwargs", "match"),
     [
@@ -259,14 +212,6 @@ def test_halo_model_ia_parameters_transition_scales_follow_input_shape() -> (
         ({"z_pivot": np.nan}, "z_pivot"),
         ({"z_pivot": -1.0}, "z_pivot"),
         ({"z_pivot": -1.1}, "z_pivot"),
-        ({"k_1h": 0.0}, "k_1h"),
-        ({"k_1h": -1.0}, "k_1h"),
-        ({"k_1h": np.inf}, "k_1h"),
-        ({"k_1h": np.nan}, "k_1h"),
-        ({"k_2h": 0.0}, "k_2h"),
-        ({"k_2h": -1.0}, "k_2h"),
-        ({"k_2h": np.inf}, "k_2h"),
-        ({"k_2h": np.nan}, "k_2h"),
     ],
 )
 def test_halo_model_ia_parameters_rejects_invalid_inputs(
@@ -301,36 +246,3 @@ def test_halo_model_is_registered() -> None:
     """Tests that the halo model is registered under its canonical name."""
     assert "halo_model" in list_models()
     assert get_model("halo_model") is halo_model_ia_parameters
-
-
-@pytest.mark.parametrize(
-    "alias",
-    [
-        "hm_ia",
-        "halo_model_ia",
-    ],
-)
-def test_halo_model_aliases_are_registered(alias: str) -> None:
-    """Tests that halo model aliases resolve to the registered model."""
-    assert get_model(alias) is halo_model_ia_parameters
-
-
-def test_halo_model_aliases_are_listed() -> None:
-    """Tests that halo model aliases are listed in the registry."""
-    aliases = list_model_aliases()
-
-    assert aliases["halo_model"] == (
-        "hm_ia",
-        "halo_model_ia",
-    )
-
-
-def test_halo_model_registry_entries_are_consistent() -> None:
-    """Tests that halo model registry entries are internally consistent."""
-    aliases = list_model_aliases()
-
-    assert "halo_model" in aliases
-    assert "halo_model" in list_models()
-
-    for alias in aliases["halo_model"]:
-        assert get_model(alias) is get_model("halo_model")

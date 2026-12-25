@@ -1,19 +1,12 @@
-"""Intrinsic-alignment model families."""
+"""Intrinsic alignment model families."""
 
-from plima.models.nla import (
-    C1_RHO_CRITICAL,
-    nla_amplitude,
-    nla_mass_amplitude,
-    nla_z_amplitude,
-    p_delta_i_nla,
-    p_ii_nla,
-)
+from plima.models import alignment, halo_model, tatt
+from plima.models.model_registry import get_model, list_models
 
 __all__ = [
-    "C1_RHO_CRITICAL",
-    "nla_amplitude",
-    "nla_mass_amplitude",
-    "nla_z_amplitude",
-    "p_delta_i_nla",
-    "p_ii_nla",
+    "alignment",
+    "halo_model",
+    "tatt",
+    "get_model",
+    "list_models",
 ]

@@ -8,7 +8,6 @@ import pytest
 from plima.models.tatt import (
     tatt_amplitudes,
     tatt_normalized_coefficients,
-    tatt_pt_biases,
     unity_ia_bias,
 )
 from plima.utils.constants import C1_RHO_CRITICAL, DEFAULT_PIVOT_REDSHIFT
@@ -261,50 +260,6 @@ def test_tatt_normalized_coefficients_rejects_invalid_normalization_parameters(
             np.array([0.0, 0.5]),
             growth_factor=np.array([1.0, 0.8]),
             **kwargs,
-        )
-
-
-def test_tatt_pt_biases_returns_coefficient_tuples() -> None:
-    """Tests that TATT PT biases return redshift coefficient tuples."""
-    z = np.array([0.0, 0.5, 1.0])
-    growth_factor = np.array([1.0, 0.8, 0.6])
-
-    biases = tatt_pt_biases(
-        z,
-        growth_factor=growth_factor,
-        omega_m=0.3,
-        a1=2.0,
-        a2=3.0,
-        a1delta=4.0,
-    )
-
-    coefficients = tatt_normalized_coefficients(
-        z,
-        growth_factor=growth_factor,
-        omega_m=0.3,
-        a1=2.0,
-        a2=3.0,
-        a1delta=4.0,
-    )
-
-    assert set(biases) == {"c1", "c2", "cdelta"}
-
-    for key, coefficient in coefficients.items():
-        bias_z, bias_value = biases[key]
-        np.testing.assert_allclose(bias_z, z)
-        np.testing.assert_allclose(bias_value, coefficient)
-
-
-def test_tatt_pt_biases_rejects_invalid_redshift() -> None:
-    """Tests that TATT PT biases reject invalid redshift values."""
-    with pytest.raises(
-        ValueError,
-        match="z must contain only values greater than -1.0.",
-    ):
-        tatt_pt_biases(
-            np.array([0.0, -1.0]),
-            growth_factor=np.array([1.0, 0.8]),
-            omega_m=0.3,
         )
 
 

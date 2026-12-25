@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any
 
 import numpy as np
 import pyccl as ccl
 from numpy.typing import ArrayLike
 
-from plima.utils.constants import C1_RHO_CRITICAL
+from plima.backends.ccl.spectrum_registry import register_ia_spectra
+from plima.models.halo_model import halo_model_ia_parameters
+from plima.utils.constants import C1_RHO_CRITICAL, DEFAULT_PIVOT_REDSHIFT
 from plima.utils.types import FloatArray
 from plima.utils.validators import (
     as_finite_float_array,
@@ -28,7 +31,7 @@ def halo_model_nla_prefactor(
     cosmo: Any,
     a: ArrayLike,
     *,
-    a_ia: float = 1.0,
+    a_ia: ArrayLike = 1.0,
     c1_rho_critical: float = C1_RHO_CRITICAL,
 ) -> FloatArray:
     """Return the NLA intrinsic alignment prefactor.
@@ -136,8 +139,15 @@ def make_ccl_halo_model_ia_power_spectra(
     a_ia: float = 1.0,
     a1h: float = 0.001,
     b: float = -2.0,
-    mass_def: str = "200m",
+    eta_ia: float = 0.0,
+    eta_1h: float = 0.0,
+    z_pivot: float = DEFAULT_PIVOT_REDSHIFT,
+    mass_def: str | ccl.halos.MassDef | None = None,
+    hmc: ccl.halos.HMCalculator | None = None,
+    concentration: ccl.halos.Concentration | None = None,
+    hod_kwargs: dict[str, Any] | None = None,
     use_linear_2h: bool = True,
+    include_2h: bool = True,
 ) -> dict[str, Any]:
     """Return CCL halo model IA power spectrum components.
 
@@ -148,9 +158,16 @@ def make_ccl_halo_model_ia_power_spectra(
         a_ia: Large scale intrinsic alignment amplitude.
         a1h: Satellite one halo alignment amplitude.
         b: Satellite shear radial power law slope.
-        mass_def: Halo mass definition passed to CCL.
-        use_linear_2h: If True, use linear matter power for central two halo
-            terms.
+        eta_ia: Central alignment redshift evolution index.
+        eta_1h: Satellite alignment redshift evolution index.
+        z_pivot: Pivot redshift for alignment amplitudes.
+        mass_def: Halo mass definition. Defaults to the calculator's mass
+            definition if supplied, otherwise ``200m``.
+        hmc: Optional CCL halo model calculator.
+        concentration: Optional CCL concentration relation.
+        hod_kwargs: Additional keyword arguments for SatelliteShearHOD.
+        use_linear_2h: If True, use linear matter power for two halo terms.
+        include_2h: Whether to calculate explicit two halo contributions.
 
     Returns:
         Dictionary containing CCL ``Pk2D`` component spectra.
@@ -170,27 +187,56 @@ def make_ccl_halo_model_ia_power_spectra(
         msg = "a must be one dimensional."
         raise ValueError(msg)
 
+    if k.size == 0 or a.size == 0:
+        msg = "k and a must be nonempty."
+        raise ValueError(msg)
+
     validate_positive(k, name="k")
     validate_positive(a, name="a")
-    validate_finite(a_ia, name="a_ia")
-    validate_finite(a1h, name="a1h")
-    validate_finite(b, name="b")
-
-    concentration = ccl.halos.ConcentrationDuffy08(mass_def=mass_def)
-    mass_function = ccl.halos.MassFuncTinker10(mass_def=mass_def)
-    halo_bias = ccl.halos.HaloBiasTinker10(mass_def=mass_def)
-
-    hmc = ccl.halos.HMCalculator(
-        mass_function=mass_function,
-        halo_bias=halo_bias,
-        mass_def=mass_def,
+    parameters = halo_model_ia_parameters(
+        1.0 / a - 1.0,
+        a_ia=a_ia,
+        a1h=a1h,
+        b=b,
+        eta_ia=eta_ia,
+        eta_1h=eta_1h,
+        z_pivot=z_pivot,
     )
+
+    if mass_def is None:
+        mass_def = hmc.mass_def if hmc is not None else "200m"
+
+    mass_def = ccl.halos.MassDef.create_instance(mass_def)
+
+    if hmc is None:
+        hmc = ccl.halos.HMCalculator(
+            mass_function=ccl.halos.MassFuncTinker10(mass_def=mass_def),
+            halo_bias=ccl.halos.HaloBiasTinker10(mass_def=mass_def),
+            mass_def=mass_def,
+        )
+    elif hmc.mass_def != mass_def:
+        msg = "hmc and mass_def must use the same mass definition."
+        raise ValueError(msg)
+
+    if concentration is None:
+        concentration = ccl.halos.ConcentrationDuffy08(mass_def=mass_def)
+    elif concentration.mass_def != mass_def:
+        msg = "concentration and mass_def must use the same mass definition."
+        raise ValueError(msg)
+
+    hod_kwargs = {} if hod_kwargs is None else dict(hod_kwargs)
+
+    reserved = {"mass_def", "concentration", "a1h", "b"}
+    if reserved.intersection(hod_kwargs):
+        msg = "hod_kwargs cannot override explicit halo model parameters."
+        raise ValueError(msg)
 
     satellite_shear = ccl.halos.SatelliteShearHOD(
         concentration=concentration,
         mass_def=mass_def,
-        a1h=a1h,
+        a1h=float(parameters["a1h"][0]),
         b=b,
+        **hod_kwargs,
     )
 
     matter_profile = ccl.halos.HaloProfileNFW(
@@ -200,12 +246,63 @@ def make_ccl_halo_model_ia_power_spectra(
         fourier_analytic=True,
     )
 
-    c_ia = halo_model_nla_prefactor(cosmo, a, a_ia=a_ia)
+    satellite_amplitude = parameters["a1h"]
 
-    if use_linear_2h:
-        matter_power = cosmo.linear_matter_power(k, a)
-    else:
-        matter_power = cosmo.nonlin_matter_power(k, a)
+    def evaluate_satellite_integral(
+        function: Callable[..., FloatArray],
+        *profiles: Any,
+        **kwargs: Any,
+    ) -> FloatArray:
+        """Evaluate a halo integral with evolving satellite alignment."""
+        if np.all(satellite_amplitude == satellite_amplitude[0]):
+            return function(cosmo, hmc, k, a, *profiles, **kwargs)
+
+        values = np.empty((a.size, k.size))
+
+        for i, aa in enumerate(a):
+            satellite_shear.update_parameters(
+                a1h=float(satellite_amplitude[i]),
+            )
+            values[i] = function(cosmo, hmc, k, aa, *profiles, **kwargs)
+
+        return values
+
+    def satellite_power(
+        profile: Any,
+        **kwargs: Any,
+    ) -> ccl.Pk2D:
+        """Return a satellite alignment power spectrum."""
+        values = evaluate_satellite_integral(
+            ccl.halos.halomod_power_spectrum,
+            profile,
+            **kwargs,
+        )
+        return _pk2d_from_array(k=k, a=a, pk=values)
+
+    ii_1h_ss = satellite_power(
+        satellite_shear,
+        prof_2pt=ccl.halos.Profile2ptHOD(),
+        get_2h=False,
+    )
+
+    gi_1h_s = satellite_power(
+        matter_profile,
+        prof2=satellite_shear,
+        get_2h=False,
+    )
+
+    if not include_2h:
+        return {
+            "ii_1h_ss": ii_1h_ss,
+            "gi_1h_s": gi_1h_s,
+        }
+
+    c_ia = halo_model_nla_prefactor(cosmo, a, a_ia=parameters["a_ia"])
+
+    pk_matter = (
+        cosmo.get_linear_power() if use_linear_2h else cosmo.get_nonlin_power()
+    )
+    matter_power = pk_matter(k, a)
 
     matter_power = _power_grid(
         matter_power,
@@ -220,36 +317,15 @@ def make_ccl_halo_model_ia_power_spectra(
         pk=c_ia.reshape(-1, 1) * matter_power,
     )
 
-    ii_1h_ss = ccl.halos.halomod_Pk2D(
-        cosmo,
-        hmc,
-        satellite_shear,
-        get_2h=False,
-        a_arr=a,
-        lk_arr=np.log(k),
-    )
-
-    ii_2h_ss = ccl.halos.halomod_Pk2D(
-        cosmo,
-        hmc,
+    ii_2h_ss = satellite_power(
         satellite_shear,
         get_1h=False,
-        a_arr=a,
-        lk_arr=np.log(k),
+        p_of_k_a=pk_matter,
     )
 
-    bias_gamma = ccl.halos.halomod_bias_1pt(
-        cosmo,
-        hmc,
-        k,
-        a,
+    bias_gamma = evaluate_satellite_integral(
+        ccl.halos.halomod_bias_1pt,
         satellite_shear,
-    )
-    bias_gamma = _power_grid(
-        bias_gamma,
-        k=k,
-        a=a,
-        name="bias_gamma",
     )
 
     pk_b_gamma = _pk2d_from_array(
@@ -263,27 +339,14 @@ def make_ccl_halo_model_ia_power_spectra(
     ii_2h_cc = _pk2d_from_array(
         k=k,
         a=a,
-        pk=c_ia.reshape(-1, 1) ** 2 * matter_power,
+        pk=c_ia[:, None] ** 2 * matter_power,
     )
 
-    gi_1h_s = ccl.halos.halomod_Pk2D(
-        cosmo,
-        hmc,
-        matter_profile,
-        prof2=satellite_shear,
-        get_2h=False,
-        a_arr=a,
-        lk_arr=np.log(k),
-    )
-
-    gi_2h_s = ccl.halos.halomod_Pk2D(
-        cosmo,
-        hmc,
+    gi_2h_s = satellite_power(
         matter_profile,
         prof2=satellite_shear,
         get_1h=False,
-        a_arr=a,
-        lk_arr=np.log(k),
+        p_of_k_a=pk_matter,
     )
 
     gi_2h_c = -1.0 * c_pk_lin
@@ -293,7 +356,7 @@ def make_ccl_halo_model_ia_power_spectra(
         "ii_2h_ss": ii_2h_ss,
         "ii_2h_cs": ii_2h_cs,
         "ii_2h_cc": ii_2h_cc,
-        "ii_total": ii_1h_ss + ii_2h_ss + ii_2h_cs + ii_2h_cc,
+        "ii_total": ii_1h_ss + ii_2h_ss + 2 * ii_2h_cs + ii_2h_cc,
         "gi_1h_s": gi_1h_s,
         "gi_2h_s": gi_2h_s,
         "gi_2h_c": gi_2h_c,
@@ -307,7 +370,7 @@ def make_ccl_halo_model_windowed_power_spectra(
     k: ArrayLike,
     a: ArrayLike,
     ia_power_spectra: dict[str, Any],
-    a_ia: float = 1.0,
+    a_ia: ArrayLike = 1.0,
     k_1h: float | None = None,
     k_2h: float | None = None,
 ) -> dict[str, Any]:
@@ -341,6 +404,10 @@ def make_ccl_halo_model_windowed_power_spectra(
 
     if a.ndim != 1:
         msg = "a must be one dimensional."
+        raise ValueError(msg)
+
+    if k.size == 0 or a.size == 0:
+        msg = "k and a must be nonempty."
         raise ValueError(msg)
 
     validate_positive(k, name="k")
@@ -413,6 +480,7 @@ def make_ccl_halo_model_windowed_power_spectra(
     }
 
 
+@register_ia_spectra("halo_model")
 def make_ccl_halo_model_power_spectra(
     cosmo: Any,
     *,
@@ -421,12 +489,19 @@ def make_ccl_halo_model_power_spectra(
     a_ia: float = 1.0,
     a1h: float = 0.001,
     b: float = -2.0,
+    eta_ia: float = 0.0,
+    eta_1h: float = 0.0,
+    z_pivot: float = DEFAULT_PIVOT_REDSHIFT,
     k_1h: float | None = None,
     k_2h: float | None = None,
-    mass_def: str = "200m",
+    mass_def: str | ccl.halos.MassDef | None = None,
+    hmc: ccl.halos.HMCalculator | None = None,
+    concentration: ccl.halos.Concentration | None = None,
+    hod_kwargs: dict[str, Any] | None = None,
     use_linear_2h: bool = True,
-) -> dict[str, Any]:
-    """Return CCL halo model IA components and windowed spectra.
+    prescription: str = "windowed",
+) -> dict[str, ccl.Pk2D]:
+    """Return halo model intrinsic alignment power spectra.
 
     Args:
         cosmo: CCL cosmology object.
@@ -435,15 +510,31 @@ def make_ccl_halo_model_power_spectra(
         a_ia: Large scale intrinsic alignment amplitude.
         a1h: Satellite one halo alignment amplitude.
         b: Satellite shear radial power law slope.
+        eta_ia: Central alignment redshift evolution index.
+        eta_1h: Satellite alignment redshift evolution index.
+        z_pivot: Pivot redshift for alignment amplitudes.
         k_1h: One halo transition scale.
         k_2h: Two halo damping scale.
-        mass_def: Halo mass definition passed to CCL.
-        use_linear_2h: If True, use linear matter power for central two halo
-            terms.
+        mass_def: Halo mass definition. Defaults to the calculator's mass
+            definition if supplied, otherwise ``200m``.
+        hmc: Optional CCL halo model calculator.
+        concentration: Optional CCL concentration relation.
+        hod_kwargs: Additional keyword arguments for SatelliteShearHOD.
+        use_linear_2h: Whether to use linear matter power for the full
+            prescription.
+        prescription: Either ``full`` or ``windowed``.
 
     Returns:
-        Dictionary containing raw components and windowed spectra.
+        Matter intrinsic and intrinsic intrinsic power spectra.
     """
+    if prescription not in ("full", "windowed"):
+        msg = "prescription must be 'full' or 'windowed'."
+        raise ValueError(msg)
+
+    if prescription == "full" and (k_1h is not None or k_2h is not None):
+        msg = "Windowing scales require the windowed prescription."
+        raise ValueError(msg)
+
     components = make_ccl_halo_model_ia_power_spectra(
         cosmo,
         k=k,
@@ -451,8 +542,28 @@ def make_ccl_halo_model_power_spectra(
         a_ia=a_ia,
         a1h=a1h,
         b=b,
+        eta_ia=eta_ia,
+        eta_1h=eta_1h,
+        z_pivot=z_pivot,
         mass_def=mass_def,
+        hmc=hmc,
+        concentration=concentration,
+        hod_kwargs=hod_kwargs,
         use_linear_2h=use_linear_2h,
+        include_2h=prescription == "full",
+    )
+
+    if prescription == "full":
+        return {
+            "matter_intrinsic": components["gi_total"],
+            "intrinsic_intrinsic": components["ii_total"],
+        }
+
+    parameters = halo_model_ia_parameters(
+        1.0 / np.asarray(a) - 1.0,
+        a_ia=a_ia,
+        eta_ia=eta_ia,
+        z_pivot=z_pivot,
     )
 
     spectra = make_ccl_halo_model_windowed_power_spectra(
@@ -460,12 +571,12 @@ def make_ccl_halo_model_power_spectra(
         k=k,
         a=a,
         ia_power_spectra=components,
-        a_ia=a_ia,
+        a_ia=parameters["a_ia"],
         k_1h=k_1h,
         k_2h=k_2h,
     )
 
     return {
-        "components": components,
-        "spectra": spectra,
+        "matter_intrinsic": spectra["gi"],
+        "intrinsic_intrinsic": spectra["ii"],
     }

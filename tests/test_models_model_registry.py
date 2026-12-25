@@ -1,251 +1,57 @@
-"""Unit tests for ``plima.models.model_registry``."""
-
-from __future__ import annotations
+"""Tests for intrinsic alignment model registration."""
 
 import pytest
 
+from plima import get_model, list_models
 from plima.models import model_registry
 
 
-@pytest.fixture(autouse=True)
-def reset_model_registry(monkeypatch) -> None:
-    """Resets the model registry state for each test."""
+def test_registered_models() -> None:
+    """Tests that all built-in models are registered."""
+    assert set(list_models()) == {
+        "la",
+        "nla",
+        "la_z",
+        "nla_z",
+        "la_m",
+        "nla_m",
+        "la_lf",
+        "nla_lf",
+        "tatt",
+        "halo_model",
+    }
+
+
+def test_register_model(monkeypatch) -> None:
+    """Tests that registration preserves the original function."""
     monkeypatch.setattr(model_registry, "MODEL_REGISTRY", {})
-    monkeypatch.setattr(model_registry, "MODEL_ALIASES", {})
-    monkeypatch.setattr(model_registry, "_DISCOVERED", False)
 
+    @model_registry.register_ia_model("example")
+    def model():
+        return 1.0
 
-def test_register_ia_model_registers_canonical_name() -> None:
-    """Tests that a model function is registered by its canonical name."""
+    assert get_model("example") is model
+    assert list_models() == ("example",)
 
-    def model_function(z):
-        return z
 
-    returned_function = model_registry.register_ia_model("nla")(model_function)
+def test_duplicate_model(monkeypatch) -> None:
+    """Tests that duplicate model names are rejected."""
+    monkeypatch.setattr(model_registry, "MODEL_REGISTRY", {})
 
-    assert returned_function is model_function
-    assert model_registry.MODEL_REGISTRY == {
-        "nla": model_function,
-    }
-    assert model_registry.MODEL_ALIASES == {
-        "nla": (),
-    }
+    @model_registry.register_ia_model("example")
+    def model():
+        return 1.0
 
+    with pytest.raises(ValueError, match="already registered"):
+        model_registry.register_ia_model("example")(model)
 
-def test_register_ia_model_registers_aliases() -> None:
-    """Tests that aliases point to the same registered model function."""
 
-    def model_function(z):
-        return z
+def test_normalized_model_name() -> None:
+    """Tests that model names are case insensitive."""
+    assert get_model(" NLA ") is get_model("nla")
 
-    model_registry.register_ia_model(
-        "nla",
-        aliases=("linear_alignment", "la"),
-    )(model_function)
 
-    assert model_registry.MODEL_REGISTRY == {
-        "nla": model_function,
-        "linear_alignment": model_function,
-        "la": model_function,
-    }
-    assert model_registry.MODEL_ALIASES == {
-        "nla": ("linear_alignment", "la"),
-    }
-
-
-def test_register_ia_model_rejects_duplicate_canonical_name() -> None:
-    """Tests that duplicate canonical names are rejected."""
-
-    def first_model(z):
-        return z
-
-    def second_model(z):
-        return z
-
-    model_registry.register_ia_model("nla")(first_model)
-
-    with pytest.raises(ValueError, match="Model 'nla' is already registered."):
-        model_registry.register_ia_model("nla")(second_model)
-
-
-def test_register_ia_model_rejects_duplicate_alias() -> None:
-    """Tests that duplicate aliases are rejected."""
-
-    def first_model(z):
-        return z
-
-    def second_model(z):
-        return z
-
-    model_registry.register_ia_model(
-        "nla",
-        aliases=("la",),
-    )(first_model)
-
-    with pytest.raises(ValueError, match="Model 'la' is already registered."):
-        model_registry.register_ia_model(
-            "tatt",
-            aliases=("la",),
-        )(second_model)
-
-
-def test_register_ia_model_rejects_alias_matching_existing_name() -> None:
-    """Tests that aliases cannot reuse existing canonical names."""
-
-    def first_model(z):
-        return z
-
-    def second_model(z):
-        return z
-
-    model_registry.register_ia_model("nla")(first_model)
-
-    with pytest.raises(ValueError, match="Model 'nla' is already registered."):
-        model_registry.register_ia_model(
-            "tatt",
-            aliases=("nla",),
-        )(second_model)
-
-
-def test_discover_models_imports_model_modules_once(monkeypatch) -> None:
-    """Tests that discovery imports model modules only once."""
-    calls = []
-
-    def fake_import_model_modules() -> None:
-        calls.append("called")
-
-    monkeypatch.setattr(
-        model_registry,
-        "import_model_modules",
-        fake_import_model_modules,
-    )
-
-    model_registry.discover_models()
-    model_registry.discover_models()
-
-    assert calls == ["called"]
-    assert model_registry._DISCOVERED is True
-
-
-def test_get_model_returns_registered_model(monkeypatch) -> None:
-    """Tests that a registered model can be retrieved by name."""
-
-    def model_function(z):
-        return z
-
-    monkeypatch.setattr(model_registry, "_DISCOVERED", True)
-    model_registry.MODEL_REGISTRY["nla"] = model_function
-
-    assert model_registry.get_model("nla") is model_function
-
-
-def test_get_model_triggers_discovery(monkeypatch) -> None:
-    """Tests that getting a model triggers discovery before lookup."""
-
-    def model_function(z):
-        return z
-
-    def fake_import_model_modules() -> None:
-        model_registry.MODEL_REGISTRY["nla"] = model_function
-        model_registry.MODEL_ALIASES["nla"] = ()
-
-    monkeypatch.setattr(
-        model_registry,
-        "import_model_modules",
-        fake_import_model_modules,
-    )
-
-    assert model_registry.get_model("nla") is model_function
-    assert model_registry._DISCOVERED is True
-
-
-def test_get_model_raises_helpful_error_for_unknown_model(monkeypatch) -> None:
-    """Tests that unknown models raise an error listing available models."""
-
-    def model_function(z):
-        return z
-
-    monkeypatch.setattr(model_registry, "_DISCOVERED", True)
-    model_registry.MODEL_REGISTRY["nla"] = model_function
-    model_registry.MODEL_REGISTRY["tatt"] = model_function
-    model_registry.MODEL_ALIASES["nla"] = ()
-    model_registry.MODEL_ALIASES["tatt"] = ()
-
-    with pytest.raises(
-        KeyError,
-        match="Unknown model 'missing'. Available models: nla, tatt.",
-    ):
-        model_registry.get_model("missing")
-
-
-def test_list_models_includes_aliases_by_default(monkeypatch) -> None:
-    """Tests that list models returns names and aliases by default."""
-
-    def model_function(z):
-        return z
-
-    monkeypatch.setattr(model_registry, "_DISCOVERED", True)
-    model_registry.MODEL_REGISTRY.update(
-        {
-            "tatt": model_function,
-            "nla": model_function,
-            "la": model_function,
-        },
-    )
-    model_registry.MODEL_ALIASES.update(
-        {
-            "nla": ("la",),
-            "tatt": (),
-        },
-    )
-
-    assert model_registry.list_models() == ("la", "nla", "tatt")
-
-
-def test_list_models_can_exclude_aliases(monkeypatch) -> None:
-    """Tests that list models can return only canonical model names."""
-
-    def model_function(z):
-        return z
-
-    monkeypatch.setattr(model_registry, "_DISCOVERED", True)
-    model_registry.MODEL_REGISTRY.update(
-        {
-            "tatt": model_function,
-            "nla": model_function,
-            "la": model_function,
-        },
-    )
-    model_registry.MODEL_ALIASES.update(
-        {
-            "nla": ("la",),
-            "tatt": (),
-        },
-    )
-
-    assert model_registry.list_models(include_aliases=False) == ("nla", "tatt")
-
-
-def test_list_model_aliases_returns_sorted_copy(monkeypatch) -> None:
-    """Tests that model aliases are returned as a sorted copy."""
-    monkeypatch.setattr(model_registry, "_DISCOVERED", True)
-    model_registry.MODEL_ALIASES.update(
-        {
-            "tatt": ("tidal_alignment_tidal_torquing",),
-            "nla": ("la",),
-        },
-    )
-
-    aliases = model_registry.list_model_aliases()
-
-    assert aliases == {
-        "nla": ("la",),
-        "tatt": ("tidal_alignment_tidal_torquing",),
-    }
-
-    aliases["nla"] = ("changed",)
-
-    assert model_registry.MODEL_ALIASES == {
-        "tatt": ("tidal_alignment_tidal_torquing",),
-        "nla": ("la",),
-    }
+def test_unknown_model() -> None:
+    """Tests that unknown models raise a helpful error."""
+    with pytest.raises(KeyError, match="Unknown model"):
+        get_model("unknown")

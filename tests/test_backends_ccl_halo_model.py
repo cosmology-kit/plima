@@ -8,6 +8,7 @@ import numpy as np
 import pyccl as ccl
 import pytest
 
+from plima.backends.ccl import ia_power_spectra
 from plima.backends.ccl.halo_model import (
     _evaluate_pk2d_grid,
     _pk2d_from_array,
@@ -326,12 +327,12 @@ def test_make_ccl_halo_model_windowed_power_spectra_rejects_invalid_inputs(
         )
 
 
-def test_make_ccl_halo_model_power_spectra_returns_components_and_spectra(
+def test_make_ccl_halo_model_power_spectra(
     cosmo: ccl.Cosmology,
     k: np.ndarray,
     a: np.ndarray,
 ) -> None:
-    """Tests that the convenience helper returns components and spectra."""
+    """Tests that the public halo model returns the windowed spectra."""
     output = make_ccl_halo_model_power_spectra(
         cosmo,
         k=k,
@@ -343,11 +344,38 @@ def test_make_ccl_halo_model_power_spectra_returns_components_and_spectra(
         k_2h=3.0,
     )
 
-    assert set(output) == {"components", "spectra"}
-    assert "ii_total" in output["components"]
-    assert "gi_total" in output["components"]
-    assert "ii" in output["spectra"]
-    assert "gi" in output["spectra"]
+    components = make_ccl_halo_model_ia_power_spectra(
+        cosmo,
+        k=k,
+        a=a,
+        a_ia=1.1,
+        a1h=0.002,
+        b=-1.8,
+    )
+
+    expected = make_ccl_halo_model_windowed_power_spectra(
+        cosmo,
+        k=k,
+        a=a,
+        ia_power_spectra=components,
+        a_ia=1.1,
+        k_1h=2.0,
+        k_2h=3.0,
+    )
+
+    assert set(output) == {
+        "matter_intrinsic",
+        "intrinsic_intrinsic",
+    }
+
+    np.testing.assert_allclose(
+        output["matter_intrinsic"](k, a),
+        expected["gi"](k, a),
+    )
+    np.testing.assert_allclose(
+        output["intrinsic_intrinsic"](k, a),
+        expected["ii"](k, a),
+    )
 
 
 def test_evaluate_pk2d_grid_rejects_nonfinite_values(
@@ -436,4 +464,368 @@ def test_make_ccl_halo_model_windowed_power_spectra_rejects_invalid_grid_dimensi
             cosmo,
             ia_power_spectra=dummy_ia_power_spectra,
             **kwargs,
+        )
+
+
+def test_halo_model_power_spectra_interface(
+    cosmo: ccl.Cosmology, k: np.ndarray, a: np.ndarray
+) -> None:
+    """Tests that the spectrum interface returns valid halo model IA spectra."""
+    spectra = ia_power_spectra(cosmo, "halo_model", k=k, a=a)
+
+    assert set(spectra) == {
+        "matter_intrinsic",
+        "intrinsic_intrinsic",
+    }
+
+    for spectrum in spectra.values():
+        assert isinstance(spectrum, ccl.Pk2D)
+        values = spectrum(k, a)
+        assert np.all(np.isfinite(values))
+
+
+def test_halo_model_ii_two_halo_consistency(
+    cosmo: ccl.Cosmology, k: np.ndarray, a: np.ndarray
+) -> None:
+    """Tests that central and satellite two halo terms are consistent."""
+    spectra = make_ccl_halo_model_ia_power_spectra(cosmo, k=k, a=a)
+
+    cc = spectra["ii_2h_cc"](k, a)
+    ss = spectra["ii_2h_ss"](k, a)
+    cs = spectra["ii_2h_cs"](k, a)
+    one_halo = spectra["ii_1h_ss"](k, a)
+    total = spectra["ii_total"](k, a)
+
+    np.testing.assert_allclose(cs**2, cc * ss, rtol=1e-6, atol=1e-20)
+    np.testing.assert_allclose(
+        total,
+        one_halo + cc + 2 * cs + ss,
+        rtol=1e-6,
+        atol=1e-12,
+    )
+
+
+def test_halo_model_zero_satellite_alignment(
+    cosmo: ccl.Cosmology, k: np.ndarray, a: np.ndarray
+) -> None:
+    """Tests that zero satellite alignment removes satellite contributions."""
+    spectra = make_ccl_halo_model_ia_power_spectra(cosmo, k=k, a=a, a1h=0.0)
+
+    for name in (
+        "ii_1h_ss",
+        "ii_2h_ss",
+        "ii_2h_cs",
+        "gi_1h_s",
+        "gi_2h_s",
+    ):
+        np.testing.assert_allclose(spectra[name](k, a), 0.0, atol=1e-15)
+
+    np.testing.assert_allclose(
+        spectra["ii_total"](k, a),
+        spectra["ii_2h_cc"](k, a),
+    )
+    np.testing.assert_allclose(
+        spectra["gi_total"](k, a),
+        spectra["gi_2h_c"](k, a),
+    )
+
+
+@pytest.mark.parametrize(
+    ("eta_ia", "eta_1h"),
+    [(0.8, 0.0), (0.0, 1.2), (0.8, 1.2)],
+)
+def test_halo_model_redshift_evolution(
+    cosmo: ccl.Cosmology,
+    k: np.ndarray,
+    a: np.ndarray,
+    eta_ia: float,
+    eta_1h: float,
+) -> None:
+    """Tests that evolving halo spectra match fixed amplitudes at each redshift."""
+    a_ia = 1.5
+    a1h = 0.003
+    z_pivot = 0.6
+
+    evolving = make_ccl_halo_model_ia_power_spectra(
+        cosmo,
+        k=k,
+        a=a,
+        a_ia=a_ia,
+        a1h=a1h,
+        eta_ia=eta_ia,
+        eta_1h=eta_1h,
+        z_pivot=z_pivot,
+    )
+
+    evolving_public = ia_power_spectra(
+        cosmo,
+        "halo_model",
+        k=k,
+        a=a,
+        a_ia=a_ia,
+        a1h=a1h,
+        eta_ia=eta_ia,
+        eta_1h=eta_1h,
+        z_pivot=z_pivot,
+    )
+
+    for aa in a[[0, a.size // 2, -1]]:
+        ratio = 1.0 / (aa * (1.0 + z_pivot))
+        central = a_ia * ratio**eta_ia
+        satellite = a1h * ratio**eta_1h
+
+        fixed = make_ccl_halo_model_ia_power_spectra(
+            cosmo,
+            k=k,
+            a=a,
+            a_ia=central,
+            a1h=satellite,
+        )
+
+        for name in evolving:
+            np.testing.assert_allclose(
+                evolving[name](k, aa),
+                fixed[name](k, aa),
+                rtol=1e-6,
+                atol=1e-12,
+                err_msg=name,
+            )
+
+        fixed_windowed = make_ccl_halo_model_windowed_power_spectra(
+            cosmo,
+            k=k,
+            a=a,
+            ia_power_spectra=fixed,
+            a_ia=central,
+        )
+
+        for name, component in (
+            ("matter_intrinsic", "gi"),
+            ("intrinsic_intrinsic", "ii"),
+        ):
+            np.testing.assert_allclose(
+                evolving_public[name](k, aa),
+                fixed_windowed[component](k, aa),
+                rtol=1e-6,
+                atol=1e-12,
+                err_msg=name,
+            )
+
+
+@pytest.mark.parametrize(
+    ("k", "a"),
+    [
+        ([], [0.5, 1.0]),
+        ([0.1, 1.0], []),
+    ],
+)
+def test_halo_model_rejects_empty_grids(
+    cosmo: ccl.Cosmology,
+    k: list[float],
+    a: list[float],
+) -> None:
+    """Tests that halo model spectra reject empty calculation grids."""
+    with pytest.raises(ValueError, match="nonempty"):
+        make_ccl_halo_model_ia_power_spectra(cosmo, k=k, a=a)
+
+
+def test_halo_model_custom_hod(
+    cosmo: ccl.Cosmology,
+    k: np.ndarray,
+    a: np.ndarray,
+) -> None:
+    """Tests that custom HOD parameters modify satellite alignment spectra."""
+    default = ia_power_spectra(cosmo, "halo_model", k=k, a=a)
+
+    custom = ia_power_spectra(
+        cosmo,
+        "halo_model",
+        k=k,
+        a=a,
+        hod_kwargs={"log10Mmin_0": 13.0, "log10M1_0": 14.0},
+    )
+
+    for name in default:
+        values = custom[name](k, a)
+        assert np.all(np.isfinite(values))
+        assert not np.allclose(values, default[name](k, a))
+
+
+def test_halo_model_custom_ingredients(
+    cosmo: ccl.Cosmology,
+    k: np.ndarray,
+    a: np.ndarray,
+) -> None:
+    """Tests that explicit default halo ingredients reproduce default spectra."""
+    mass_def = ccl.halos.MassDef200m
+
+    hmc = ccl.halos.HMCalculator(
+        mass_function=ccl.halos.MassFuncTinker10(mass_def=mass_def),
+        halo_bias=ccl.halos.HaloBiasTinker10(mass_def=mass_def),
+        mass_def=mass_def,
+    )
+
+    concentration = ccl.halos.ConcentrationDuffy08(mass_def=mass_def)
+
+    default = ia_power_spectra(cosmo, "halo_model", k=k, a=a)
+
+    custom = ia_power_spectra(
+        cosmo,
+        "halo_model",
+        k=k,
+        a=a,
+        hmc=hmc,
+        concentration=concentration,
+    )
+
+    for name in default:
+        np.testing.assert_allclose(
+            custom[name](k, a),
+            default[name](k, a),
+            rtol=1e-10,
+            atol=1e-12,
+        )
+
+
+def test_halo_model_rejects_inconsistent_mass_definition(
+    cosmo: ccl.Cosmology,
+    k: np.ndarray,
+    a: np.ndarray,
+) -> None:
+    """Tests that inconsistent halo mass definitions are rejected."""
+    concentration = ccl.halos.ConcentrationDuffy08(mass_def="200c")
+
+    with pytest.raises(ValueError, match="mass definition"):
+        make_ccl_halo_model_ia_power_spectra(
+            cosmo,
+            k=k,
+            a=a,
+            mass_def="200m",
+            concentration=concentration,
+        )
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["a1h", "b", "mass_def", "concentration"],
+)
+def test_halo_model_rejects_reserved_hod_parameters(
+    cosmo: ccl.Cosmology,
+    k: np.ndarray,
+    a: np.ndarray,
+    name: str,
+) -> None:
+    """Tests that HOD kwargs cannot override explicit model parameters."""
+    with pytest.raises(ValueError, match="hod_kwargs"):
+        make_ccl_halo_model_ia_power_spectra(
+            cosmo,
+            k=k,
+            a=a,
+            hod_kwargs={name: None},
+        )
+
+
+@pytest.mark.parametrize("use_linear_2h", [True, False])
+def test_halo_model_full_prescription(
+    cosmo: ccl.Cosmology,
+    k: np.ndarray,
+    a: np.ndarray,
+    use_linear_2h: bool,
+) -> None:
+    """Tests that the full prescription returns total halo model spectra."""
+    components = make_ccl_halo_model_ia_power_spectra(
+        cosmo,
+        k=k,
+        a=a,
+        use_linear_2h=use_linear_2h,
+    )
+
+    spectra = ia_power_spectra(
+        cosmo,
+        "halo_model",
+        k=k,
+        a=a,
+        prescription="full",
+        use_linear_2h=use_linear_2h,
+    )
+
+    for name, component in (
+        ("matter_intrinsic", "gi_total"),
+        ("intrinsic_intrinsic", "ii_total"),
+    ):
+        np.testing.assert_allclose(
+            spectra[name](k, a),
+            components[component](k, a),
+        )
+
+
+def test_halo_model_one_halo_only(
+    cosmo: ccl.Cosmology,
+    k: np.ndarray,
+    a: np.ndarray,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Tests that the one halo calculation skips two halo integrals."""
+    original = ccl.halos.halomod_power_spectrum
+
+    def one_halo_only(*args: Any, **kwargs: Any) -> np.ndarray:
+        assert kwargs.get("get_2h") is False
+        return original(*args, **kwargs)
+
+    def unexpected_bias(*args: Any, **kwargs: Any) -> None:
+        pytest.fail("Two halo bias integral should not be evaluated.")
+
+    monkeypatch.setattr(ccl.halos, "halomod_power_spectrum", one_halo_only)
+    monkeypatch.setattr(ccl.halos, "halomod_bias_1pt", unexpected_bias)
+
+    components = make_ccl_halo_model_ia_power_spectra(
+        cosmo, k=k, a=a, include_2h=False
+    )
+
+    assert set(components) == {"ii_1h_ss", "gi_1h_s"}
+
+    spectra = ia_power_spectra(
+        cosmo,
+        "halo_model",
+        k=k,
+        a=a,
+        prescription="windowed",
+    )
+
+    for spectrum in spectra.values():
+        assert np.all(np.isfinite(spectrum(k, a)))
+
+
+def test_halo_model_rejects_invalid_prescription(
+    cosmo: ccl.Cosmology,
+    k: np.ndarray,
+    a: np.ndarray,
+) -> None:
+    """Tests that unsupported halo model prescriptions are rejected."""
+    with pytest.raises(ValueError, match="prescription"):
+        ia_power_spectra(
+            cosmo,
+            "halo_model",
+            k=k,
+            a=a,
+            prescription="invalid",
+        )
+
+
+@pytest.mark.parametrize("name", ["k_1h", "k_2h"])
+def test_halo_model_full_rejects_windowing_scales(
+    cosmo: ccl.Cosmology,
+    k: np.ndarray,
+    a: np.ndarray,
+    name: str,
+) -> None:
+    """Tests that the full prescription rejects windowing scales."""
+    with pytest.raises(ValueError, match="Windowing scales"):
+        ia_power_spectra(
+            cosmo,
+            "halo_model",
+            k=k,
+            a=a,
+            prescription="full",
+            **{name: 2.0},
         )

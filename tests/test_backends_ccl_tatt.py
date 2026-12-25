@@ -112,43 +112,6 @@ def test_make_ccl_tatt_pt_tracer_builds_ia_tracer(monkeypatch) -> None:
     assert cdelta.shape == z.shape
 
 
-def test_make_ccl_matter_pt_tracer(monkeypatch) -> None:
-    """Tests that the matter PT helper builds a CCL PT matter tracer."""
-    monkeypatch.setattr(ccl_tatt.pt, "PTMatterTracer", FakePTMatterTracer)
-
-    tracer = ccl_tatt.make_ccl_matter_pt_tracer()
-
-    assert isinstance(tracer, FakePTMatterTracer)
-
-
-def test_make_ccl_eulerian_pt_calculator(monkeypatch) -> None:
-    """Tests that the Eulerian PT helper forwards calculator options."""
-    monkeypatch.setattr(
-        ccl_tatt.pt,
-        "EulerianPTCalculator",
-        FakeEulerianPTCalculator,
-    )
-
-    calculator = ccl_tatt.make_ccl_eulerian_pt_calculator(
-        with_number_counts=True,
-        with_ia=False,
-        log10k_min=-3.0,
-        log10k_max=1.0,
-        nk_per_decade=10,
-        extra_option="value",
-    )
-
-    assert isinstance(calculator, FakeEulerianPTCalculator)
-    assert calculator.kwargs == {
-        "with_NC": True,
-        "with_IA": False,
-        "log10k_min": -3.0,
-        "log10k_max": 1.0,
-        "nk_per_decade": 10,
-        "extra_option": "value",
-    }
-
-
 def test_make_ccl_ia_only_wl_tracer_uses_unity_ia_bias(monkeypatch) -> None:
     """Tests that the IA only weak lensing tracer uses unity IA bias."""
     monkeypatch.setattr(
@@ -193,113 +156,6 @@ def test_make_ccl_ia_only_wl_tracer_rejects_mismatched_shapes(
 
     with pytest.raises(ValueError, match="nz must have the same shape as z"):
         ccl_tatt.make_ccl_ia_only_wl_tracer(cosmo, z, nz)
-
-
-def test_make_ccl_tatt_pk2d_returns_expected_spectra(monkeypatch) -> None:
-    """Tests that TATT Pk2D construction returns all requested spectra."""
-    monkeypatch.setattr(ccl_tatt.pt, "PTMatterTracer", FakePTMatterTracer)
-
-    calculator = FakeEulerianPTCalculator()
-    matter_tracer = FakePTMatterTracer()
-    ia_tracer = FakePTIntrinsicAlignmentTracer(
-        c1=(np.array([0.1]), np.array([1.0])),
-        c2=(np.array([0.1]), np.array([2.0])),
-        cdelta=(np.array([0.1]), np.array([3.0])),
-    )
-
-    spectra = ccl_tatt.make_ccl_tatt_pk2d(
-        pt_calculator=calculator,
-        ia_tracer=ia_tracer,
-        matter_tracer=matter_tracer,
-        return_ia_bb=True,
-    )
-
-    assert spectra == {
-        "matter_intrinsic": "pk_mi",
-        "intrinsic_intrinsic": "pk_ii",
-        "intrinsic_intrinsic_bb": "pk_bb",
-    }
-
-    assert len(calculator.calls) == 3
-    assert calculator.calls[0]["tracer1"] is matter_tracer
-    assert calculator.calls[0]["tracer2"] is ia_tracer
-    assert calculator.calls[0]["return_ia_bb"] is False
-
-    assert calculator.calls[1]["tracer1"] is ia_tracer
-    assert calculator.calls[1]["tracer2"] is ia_tracer
-    assert calculator.calls[1]["return_ia_bb"] is False
-
-    assert calculator.calls[2]["tracer1"] is ia_tracer
-    assert calculator.calls[2]["tracer2"] is ia_tracer
-    assert calculator.calls[2]["return_ia_bb"] is True
-
-
-def test_make_ccl_tatt_pk2d_makes_default_matter_tracer(monkeypatch) -> None:
-    """Tests that TATT Pk2D construction creates a default matter tracer."""
-    monkeypatch.setattr(ccl_tatt.pt, "PTMatterTracer", FakePTMatterTracer)
-
-    calculator = FakeEulerianPTCalculator()
-    ia_tracer = FakePTIntrinsicAlignmentTracer(
-        c1=(np.array([0.1]), np.array([1.0])),
-        c2=(np.array([0.1]), np.array([2.0])),
-        cdelta=(np.array([0.1]), np.array([3.0])),
-    )
-
-    spectra = ccl_tatt.make_ccl_tatt_pk2d(
-        pt_calculator=calculator,
-        ia_tracer=ia_tracer,
-    )
-
-    assert spectra == {
-        "matter_intrinsic": "pk_mi",
-        "intrinsic_intrinsic": "pk_ii",
-    }
-    assert isinstance(calculator.calls[0]["tracer1"], FakePTMatterTracer)
-
-
-def test_make_ccl_tatt_power_spectra_builds_everything(monkeypatch) -> None:
-    """Tests that the high level TATT helper builds tracers and spectra."""
-    monkeypatch.setattr(ccl_tatt.pt, "PTMatterTracer", FakePTMatterTracer)
-    monkeypatch.setattr(
-        ccl_tatt.pt,
-        "PTIntrinsicAlignmentTracer",
-        FakePTIntrinsicAlignmentTracer,
-    )
-    monkeypatch.setattr(
-        ccl_tatt.pt,
-        "EulerianPTCalculator",
-        FakeEulerianPTCalculator,
-    )
-
-    def fake_growth_factor(cosmo, scale_factor):
-        """Returns fake growth values and checks scale factor conversion."""
-        assert cosmo == {"Omega_m": 0.3}
-        np.testing.assert_allclose(scale_factor, np.array([1.0, 2.0 / 3.0]))
-        return np.array([1.0, 0.8])
-
-    monkeypatch.setattr(ccl_tatt.ccl, "growth_factor", fake_growth_factor)
-
-    cosmo = {"Omega_m": 0.3}
-    result = ccl_tatt.make_ccl_tatt_power_spectra(
-        cosmo,
-        [0.0, 0.5],
-        a1=1.0,
-        a2=0.5,
-        a1delta=0.2,
-        calculator_kwargs={"log10k_min": -3.0},
-    )
-
-    assert isinstance(result["ia_tracer"], FakePTIntrinsicAlignmentTracer)
-    assert isinstance(result["matter_tracer"], FakePTMatterTracer)
-    assert isinstance(result["pt_calculator"], FakeEulerianPTCalculator)
-    assert result["pt_calculator"].updated_cosmo is cosmo
-
-    assert result["spectra"] == {
-        "matter_intrinsic": "pk_mi",
-        "intrinsic_intrinsic": "pk_ii",
-    }
-
-    assert result["pt_calculator"].kwargs["log10k_min"] == -3.0
 
 
 def test_make_ccl_tatt_power_spectra_rejects_invalid_redshift() -> None:
@@ -384,3 +240,72 @@ def test_make_ccl_tatt_pt_tracer_reduces_to_linear_alignment_limit(
     assert np.any(c1 != 0.0)
     np.testing.assert_allclose(c2, np.zeros_like(z))
     np.testing.assert_allclose(cdelta, np.zeros_like(z))
+
+
+@pytest.mark.parametrize("return_ia_bb", [False, True])
+@pytest.mark.parametrize("reuse_calculator", [False, True])
+def test_tatt_power_spectra(
+    monkeypatch,
+    return_ia_bb: bool,
+    reuse_calculator: bool,
+) -> None:
+    """Tests that TATT constructs the requested spectra and reuses calculators."""
+    monkeypatch.setattr(ccl_tatt.pt, "PTMatterTracer", FakePTMatterTracer)
+    monkeypatch.setattr(
+        ccl_tatt.pt,
+        "PTIntrinsicAlignmentTracer",
+        FakePTIntrinsicAlignmentTracer,
+    )
+
+    calculator = FakeEulerianPTCalculator()
+
+    def make_calculator(**kwargs):
+        calculator.kwargs = kwargs
+        return calculator
+
+    monkeypatch.setattr(ccl_tatt.pt, "EulerianPTCalculator", make_calculator)
+
+    def growth_factor(cosmo, a):
+        np.testing.assert_allclose(a, [1.0, 2.0 / 3.0])
+        return np.array([1.0, 0.8])
+
+    monkeypatch.setattr(ccl_tatt.ccl, "growth_factor", growth_factor)
+
+    cosmo = {"Omega_m": 0.3}
+    spectra = ccl_tatt.make_ccl_tatt_power_spectra(
+        cosmo,
+        [0.0, 0.5],
+        a1=1.0,
+        a2=0.5,
+        a1delta=0.2,
+        pt_calculator=calculator if reuse_calculator else None,
+        calculator_kwargs={"log10k_min": -3.0},
+        return_ia_bb=return_ia_bb,
+    )
+
+    expected = {
+        "matter_intrinsic": "pk_mi",
+        "intrinsic_intrinsic": "pk_ii",
+    }
+
+    if return_ia_bb:
+        expected["intrinsic_intrinsic_bb"] = "pk_bb"
+
+    assert spectra == expected
+    assert calculator.updated_cosmo is cosmo
+    assert len(calculator.calls) == 2 + int(return_ia_bb)
+
+    matter = calculator.calls[0]["tracer1"]
+    intrinsic = calculator.calls[0]["tracer2"]
+
+    assert isinstance(matter, FakePTMatterTracer)
+    assert isinstance(intrinsic, FakePTIntrinsicAlignmentTracer)
+    assert calculator.calls[1]["tracer1"] is intrinsic
+    assert calculator.calls[1]["tracer2"] is intrinsic
+
+    if return_ia_bb:
+        assert calculator.calls[2]["return_ia_bb"] is True
+
+    if not reuse_calculator:
+        assert calculator.kwargs["log10k_min"] == -3.0
+        assert calculator.kwargs["with_IA"] is True
