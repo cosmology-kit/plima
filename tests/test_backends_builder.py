@@ -23,13 +23,12 @@ def test_unsupported_backend(backend: str) -> None:
 
 
 @pytest.mark.parametrize("backend", ["camb", "class"])
-@pytest.mark.parametrize("model", ["tatt", "halo_model"])
-def test_unsupported_model_backend(backend: str, model: str) -> None:
+def test_unsupported_model_backend(backend: str) -> None:
     """Tests that unsupported model and backend combinations fail."""
     with pytest.raises(ValueError, match="requires CCL"):
         ia_power_spectra(
             None,
-            model,
+            "halo_model",
             backend=backend,
             k=[0.01, 0.1],
             z=[0.0, 1.0],

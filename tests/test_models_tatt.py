@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import numpy as np
+import pyccl as ccl
+import pyccl.nl_pt as pt
 import pytest
 
 from plima.models.tatt import (
@@ -274,3 +276,64 @@ def test_unity_ia_bias_rejects_invalid_redshift(bad_z, match: str) -> None:
     """Tests that unity IA bias rejects invalid redshift values."""
     with pytest.raises(ValueError, match=match):
         unity_ia_bias(bad_z)
+
+
+@pytest.mark.parametrize("sign", [1.0, -1.0, 0.0])
+@pytest.mark.parametrize("omega_squared", [False, True])
+def test_tatt_normalization_matches_ccl(
+    sign: float,
+    omega_squared: bool,
+) -> None:
+    """Tests that TATT coefficients agree with native CCL."""
+    cosmo = ccl.Cosmology(
+        Omega_c=0.25,
+        Omega_b=0.05,
+        h=0.7,
+        n_s=0.96,
+        sigma8=0.8,
+        transfer_function="bbks",
+        matter_power_spectrum="linear",
+    )
+
+    z = np.linspace(0.0, 3.0, 100)
+    growth = cosmo.growth_factor(1.0 / (1.0 + z))
+
+    params = {
+        "a1": sign * 1.5,
+        "a2": sign * 0.8,
+        "a1delta": sign * 0.6,
+        "eta1": 0.7,
+        "eta2": -0.4,
+        "eta1delta": 1.2,
+    }
+
+    amplitudes = tatt_amplitudes(z, **params)
+
+    actual = tatt_normalized_coefficients(
+        z,
+        growth_factor=growth,
+        omega_m=cosmo["Omega_m"],
+        use_omega_m_squared_for_c2=omega_squared,
+        **params,
+    )
+
+    c1, cdelta, c2 = pt.translate_IA_norm(
+        cosmo,
+        z=z,
+        a1=amplitudes["a1"],
+        a1delta=amplitudes["a1delta"],
+        a2=amplitudes["a2"],
+        Om_m2_for_c2=omega_squared,
+    )
+
+    for key, expected in (
+        ("c1", c1),
+        ("cdelta", cdelta),
+        ("c2", c2),
+    ):
+        np.testing.assert_allclose(
+            actual[key],
+            expected,
+            rtol=1e-4,
+            atol=0.0,
+        )
