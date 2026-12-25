@@ -13,6 +13,7 @@ from __future__ import annotations
 import numpy as np
 from numpy.typing import ArrayLike
 
+from plima.models.alignment import alignment_response
 from plima.models.model_registry import register_ia_model
 from plima.utils.constants import C1_RHO_CRITICAL, DEFAULT_PIVOT_REDSHIFT
 from plima.utils.types import FloatArray
@@ -153,7 +154,7 @@ def tatt_normalized_coefficients(
     validate_positive(growth_factor, name="growth_factor")
     validate_positive(omega_m, name="omega_m")
     validate_positive(omega_m_fid, name="omega_m_fid")
-    validate_finite(c1_rho_critical, name="c1_rho_critical")
+    validate_positive(c1_rho_critical, name="c1_rho_critical")
 
     amplitudes = tatt_amplitudes(
         z,
@@ -170,8 +171,18 @@ def tatt_normalized_coefficients(
     a2_z = amplitudes["a2"]
     a1delta_z = amplitudes["a1delta"]
 
-    c1 = -a1_z * c1_rho_critical * omega_m / growth_factor
-    cdelta = -a1delta_z * c1_rho_critical * omega_m / growth_factor
+    c1 = alignment_response(
+        growth_factor,
+        omega_m,
+        amplitude=a1_z,
+        c1_rho_critical=c1_rho_critical,
+    )
+    cdelta = alignment_response(
+        growth_factor,
+        omega_m,
+        amplitude=a1delta_z,
+        c1_rho_critical=c1_rho_critical,
+    )
 
     if use_omega_m_squared_for_c2:
         c2_prefactor = 5.0 * c1_rho_critical * omega_m**2 / omega_m_fid
