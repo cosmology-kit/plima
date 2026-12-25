@@ -17,6 +17,8 @@ __all__ = [
     "cosmology_parameters",
     "matter_inputs",
     "matter_power_grid",
+    "growth_factor",
+    "omega_m",
 ]
 
 
@@ -39,18 +41,35 @@ def matter_inputs(
         Matter power in Mpc cubed, normalized growth factor, and
         present day matter density fraction.
     """
-    growth = np.array(
+    return (
+        matter_power_grid(cosmo, k=k, z=z, nonlinear=nonlinear),
+        growth_factor(cosmo, z=z),
+        omega_m(cosmo),
+    )
+
+
+def omega_m(cosmo: Class) -> float:
+    """Return the present-day total matter density fraction."""
+    return cosmo.Omega_m()
+
+
+def growth_factor(
+    cosmo: Class,
+    *,
+    z: ArrayLike,
+) -> FloatArray:
+    """Return normalized linear matter growth from CLASS.
+
+    Args:
+        cosmo: Computed CLASS cosmology.
+        z: Redshift values.
+
+    Returns:
+        Scale-independent linear growth normalized at redshift zero.
+    """
+    return np.array(
         [cosmo.scale_independent_growth_factor(float(zz)) for zz in z]
     )
-
-    matter_power = matter_power_grid(
-        cosmo,
-        k=k,
-        z=z,
-        nonlinear=nonlinear,
-    )
-
-    return matter_power, growth, cosmo.Omega_m()
 
 
 def matter_power_grid(
@@ -73,14 +92,12 @@ def matter_power_grid(
     """
     k_grid = np.broadcast_to(k, (z.size, k.size)).copy()
 
-    matter_power = cosmo.get_pk_all(
+    return cosmo.get_pk_all(
         k_grid,
         z,
         pk_output="non_linear" if nonlinear else "linear",
         interpolation="accurate",
     )
-
-    return matter_power
 
 
 def cosmology_parameters(cosmo: Class) -> dict[str, float | list[float]]:
@@ -184,9 +201,7 @@ def background_inputs(
 
     growth_data = {
         "a": a,
-        "growth_factor": np.array(
-            [cosmo.scale_independent_growth_factor(float(zz)) for zz in z]
-        ),
+        "growth_factor": growth_factor(cosmo, z=z),
         "growth_rate": np.array(
             [cosmo.scale_independent_growth_factor_f(float(zz)) for zz in z]
         ),

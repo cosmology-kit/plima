@@ -8,20 +8,7 @@ import numpy as np
 import pyccl as ccl
 from numpy.typing import ArrayLike
 
-from plima.backends.camb import (
-    background_inputs as camb_background,
-)
-from plima.backends.camb import (
-    cosmology_parameters as camb_parameters,
-)
-from plima.backends.camb import matter_power_grid as camb_power
-from plima.backends.classy import (
-    background_inputs as class_background,
-)
-from plima.backends.classy import (
-    cosmology_parameters as class_parameters,
-)
-from plima.backends.classy import matter_power_grid as class_power
+from plima.backends import camb, classy
 from plima.models.tatt import unity_ia_bias
 from plima.utils.converters import redshift_to_scale_factor
 from plima.utils.types import FloatArray
@@ -298,25 +285,17 @@ def make_cosmology_calculator(
         na_background,
     )
 
-    if backend == "camb":
-        parameters = camb_parameters(cosmo)
-        background, growth = camb_background(
-            cosmo,
-            a=a_background,
-            growth_k=growth_k,
-        )
-        power = camb_power
-        omega_m = sum(
-            cosmo.get_Omega(component) for component in ("cdm", "baryon", "nu")
-        )
-    else:
-        parameters = class_parameters(cosmo)
-        background, growth = class_background(
-            cosmo,
-            a=a_background,
-        )
-        power = class_power
-        omega_m = cosmo.Omega_m()
+    adapter = camb if backend == "camb" else classy
+    options = {"growth_k": growth_k} if backend == "camb" else {}
+
+    parameters = adapter.cosmology_parameters(cosmo)
+    background, growth = adapter.background_inputs(
+        cosmo,
+        a=a_background,
+        **options,
+    )
+    omega_m = adapter.omega_m(cosmo)
+    power = adapter.matter_power_grid
 
     linear_power = power(
         cosmo,
