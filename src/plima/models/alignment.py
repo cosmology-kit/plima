@@ -42,6 +42,7 @@ __all__ = [
     "ia_const_amp",
     "ia_mass_amp",
     "ia_lum_amp",
+    "ia_lum_broken_amp",
     "ia_z_amp",
     "ia_z_powlaw_amp",
     "red_frac_from_lumfunc",
@@ -246,6 +247,64 @@ def ia_mass_amp(
     validate_positive(halo_mass, name="halo_mass")
 
     return a_ia * red_frac * (halo_mass / pivot_halo_mass) ** beta
+
+
+@register_ia_model("la_lum_broken", family="la")
+@register_ia_model("nla_lum_broken", family="nla")
+def ia_lum_broken_amp(
+    z: ArrayLike | None = None,
+    *,
+    a: ArrayLike | None = None,
+    a_ia: float,
+    luminosity_ratio: ArrayLike,
+    break_ratio: float = 1.0,
+    beta_low: float = 0.0,
+    beta_high: float = 1.0,
+    eta: float = 0.0,
+    pivot_redshift: float = DEFAULT_PIVOT_REDSHIFT,
+) -> NDArray[np.float64]:
+    """Evaluate a broken luminosity power-law amplitude.
+
+    Motivated by Fortuna et al. (2021), arXiv:2109.02556,
+    with optional power-law redshift evolution.
+
+    Args:
+        z: Redshift values.
+        a: Scale factor values supplied instead of z.
+        a_ia: Amplitude at the luminosity break and pivot redshift.
+        luminosity_ratio: Luminosity relative to a reference luminosity.
+        break_ratio: Break luminosity relative to the same reference.
+        beta_low: Power-law slope below the luminosity break.
+        beta_high: Power-law slope above the luminosity break.
+        eta: Redshift evolution exponent.
+        pivot_redshift: Pivot redshift.
+
+    Returns:
+        Intrinsic alignment amplitudes.
+
+    Raises:
+        ValueError: If coordinates or model parameters are invalid.
+    """
+    luminosity_ratio = as_finite_float_array(
+        luminosity_ratio, name="luminosity_ratio"
+    )
+    validate_positive(luminosity_ratio, name="luminosity_ratio")
+    validate_positive(break_ratio, name="break_ratio")
+    validate_finite(beta_low, name="beta_low")
+    validate_finite(beta_high, name="beta_high")
+
+    ratio = luminosity_ratio / break_ratio
+    beta = np.where(ratio < 1.0, beta_low, beta_high)
+
+    amplitude = ia_z_powlaw_amp(
+        z,
+        a=a,
+        a_ia=a_ia,
+        eta=eta,
+        pivot_redshift=pivot_redshift,
+    )
+
+    return np.asarray(amplitude * ratio**beta, dtype=np.float64)
 
 
 def ia_response(
