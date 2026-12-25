@@ -30,6 +30,7 @@ dependencies = [
   "py-lfkit",
   "pybinny",
   "pyccl",
+  "fast-pt",
 ]
 
 [project.optional-dependencies]
