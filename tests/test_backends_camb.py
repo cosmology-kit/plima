@@ -143,3 +143,30 @@ def test_outside_power_range(
     """Tests that requests outside the CAMB power range are rejected."""
     with pytest.raises(ValueError, match="CAMB matter power range"):
         ia_power_spectra(cosmo, "la", backend="camb", k=k, z=z, a_ia=1.0)
+
+
+@pytest.mark.parametrize("nk", [1, 8])
+@pytest.mark.parametrize("nz", [1, 8])
+@pytest.mark.parametrize("model", ["la", "nla"])
+def test_singleton_grids(
+    cosmo: CAMBdata, nk: int, nz: int, model: str
+) -> None:
+    """Tests that singleton grids preserve the spectrum dimensions."""
+    k = np.geomspace(0.01, 1.0, nk)
+    z = np.linspace(0.5, 2.0, nz)
+
+    spectra = ia_power_spectra(
+        cosmo,
+        model,
+        backend="camb",
+        k=k,
+        z=z,
+        a_ia=1.0,
+    )
+
+    for spectrum in spectra.values():
+        assert spectrum.shape == (nz, nk)
+        assert np.all(np.isfinite(spectrum))
+
+    assert np.all(spectra["matter_intrinsic"] < 0)
+    assert np.all(spectra["intrinsic_intrinsic"] > 0)

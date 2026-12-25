@@ -104,3 +104,28 @@ def test_growth_normalization(cosmo: Class) -> None:
     assert growth[0] == pytest.approx(1.0)
     assert np.all(np.diff(growth) < 0)
     assert omega_m == pytest.approx(0.3)
+
+
+@pytest.mark.parametrize("nk", [1, 8])
+@pytest.mark.parametrize("nz", [1, 8])
+@pytest.mark.parametrize("model", ["la", "nla"])
+def test_singleton_grids(cosmo: Class, nk: int, nz: int, model: str) -> None:
+    """Tests that singleton grids preserve the spectrum dimensions."""
+    k = np.geomspace(0.01, 1.0, nk)
+    z = np.linspace(0.5, 2.0, nz)
+
+    spectra = ia_power_spectra(
+        cosmo,
+        model,
+        backend="class",
+        k=k,
+        z=z,
+        a_ia=1.0,
+    )
+
+    for spectrum in spectra.values():
+        assert spectrum.shape == (nz, nk)
+        assert np.all(np.isfinite(spectrum))
+
+    assert np.all(spectra["matter_intrinsic"] < 0)
+    assert np.all(spectra["intrinsic_intrinsic"] > 0)
