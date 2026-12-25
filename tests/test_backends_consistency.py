@@ -161,7 +161,7 @@ def test_backend_consistency(
 
 
 @pytest.mark.parametrize("backend", ["camb", "class"])
-@pytest.mark.parametrize("nonlinear", [False, True])
+@pytest.mark.parametrize("matter_power_kind", ["linear", "nonlinear", "pt"])
 @pytest.mark.parametrize(
     ("a1", "a2", "a1delta"),
     [
@@ -184,7 +184,7 @@ def test_backend_consistency(
 def test_tatt_backend_consistency(
     cosmologies: dict[str, Any],
     backend: str,
-    nonlinear: bool,
+    matter_power_kind: str,
     a1: float,
     a2: float,
     a1delta: float,
@@ -197,7 +197,7 @@ def test_tatt_backend_consistency(
     options = {
         "k": k,
         "z": z,
-        "nonlinear": nonlinear,
+        "matter_power_kind": matter_power_kind,
         "log10k_max": 1.0,
         "a1": a1,
         "a2": a2,
@@ -241,7 +241,7 @@ def test_tatt_backend_consistency(
             np.testing.assert_array_equal(values, 0.0)
             continue
 
-        tolerance = 3e-3 if nonlinear else 1e-3
+        tolerance = 3e-3 if matter_power_kind == "nonlinear" else 1e-3
 
         if name == "intrinsic_intrinsic_bb":
             tolerance = 3e-4
@@ -277,7 +277,7 @@ def test_tatt_alignment_limit(
         backend=backend,
         k=k,
         z=z,
-        nonlinear=nonlinear,
+        matter_power_kind="nonlinear" if nonlinear else "linear",
         log10k_max=1.0,
         a1=amplitude,
         a2=0.0,

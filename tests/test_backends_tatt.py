@@ -558,3 +558,134 @@ def test_tatt_grid_convergence(
             atol=1e-5 * scale,
             err_msg=name,
         )
+
+
+@pytest.mark.parametrize("k_cutoff", [None, 1.0])
+@pytest.mark.parametrize(
+    ("a1", "a2", "a1delta"),
+    [
+        (0.0, 0.0, 0.0),
+        (1.5, 0.0, 0.0),
+        (0.0, 0.8, 0.0),
+        (0.0, 0.0, 0.6),
+        (1.5, 0.8, 0.6),
+        (-1.5, 0.8, -0.6),
+    ],
+)
+def test_tatt_one_loop_matches_ccl(
+    k_cutoff: float | None,
+    a1: float,
+    a2: float,
+    a1delta: float,
+) -> None:
+    """Tests that one-loop TATT spectra and cutoffs match native CCL."""
+    cosmo = ccl.CosmologyVanillaLCDM(
+        transfer_function="bbks",
+        matter_power_spectrum="halofit",
+    )
+
+    a = np.linspace(0.25, 1.0, 32)
+    z = (1.0 / a - 1.0)[::-1]
+    growth = cosmo.growth_factor(a)[::-1]
+
+    calculator = pt.EulerianPTCalculator(
+        with_NC=False,
+        with_IA=True,
+        with_matter_1loop=True,
+        a_arr=a,
+        log10k_min=-4.0,
+        log10k_max=2.0,
+        nk_per_decade=40,
+        b1_pk_kind="pt",
+        bk2_pk_kind="pt",
+        k_cutoff=k_cutoff,
+        n_exp_cutoff=4,
+    )
+
+    calculator.update_ingredients(cosmo)
+    k = calculator.k_s
+
+    params = {
+        "a1": a1,
+        "a2": a2,
+        "a1delta": a1delta,
+        "eta1": 0.7,
+        "eta2": -0.4,
+        "eta1delta": 1.2,
+    }
+
+    coefficients = tatt_normalized_coefficients(
+        z,
+        growth_factor=growth,
+        omega_m=cosmo["Omega_m"],
+        **params,
+    )
+
+    tracer = pt.PTIntrinsicAlignmentTracer(
+        **{name: (z, values) for name, values in coefficients.items()}
+    )
+
+    matter = pt.PTMatterTracer()
+
+    reference = {
+        "matter_intrinsic": calculator.get_biased_pk2d(matter, tracer2=tracer),
+        "intrinsic_intrinsic": calculator.get_biased_pk2d(
+            tracer, tracer2=tracer
+        ),
+        "intrinsic_intrinsic_bb": calculator.get_biased_pk2d(
+            tracer, tracer2=tracer, return_ia_bb=True
+        ),
+    }
+
+    actual = make_tatt_power_spectra(
+        cosmo,
+        k=k,
+        z=z,
+        matter_power_kind="pt",
+        nk_per_decade=40,
+        k_cutoff=k_cutoff,
+        return_ia_bb=True,
+        **params,
+    )
+
+    assert set(actual) == set(reference)
+
+    for name, spectrum in reference.items():
+        expected = spectrum(k, a)[::-1]
+        scale = np.max(np.abs(expected))
+
+        np.testing.assert_allclose(
+            actual[name],
+            expected,
+            rtol=1e-9,
+            atol=1e-10 * scale,
+            err_msg=name,
+        )
+
+
+@pytest.mark.parametrize(
+    ("options", "match"),
+    [
+        ({"matter_power_kind": "invalid"}, "matter_power_kind"),
+        ({"k_cutoff": 0.0}, "k_cutoff"),
+        ({"k_cutoff": -1.0}, "k_cutoff"),
+        ({"k_cutoff": np.nan}, "k_cutoff"),
+        ({"k_cutoff": np.inf}, "k_cutoff"),
+        ({"n_exp_cutoff": 0.0}, "n_exp_cutoff"),
+        ({"n_exp_cutoff": -1.0}, "n_exp_cutoff"),
+        ({"n_exp_cutoff": np.nan}, "n_exp_cutoff"),
+        ({"n_exp_cutoff": np.inf}, "n_exp_cutoff"),
+    ],
+)
+def test_tatt_invalid_spectrum_options(
+    options: dict[str, str | float],
+    match: str,
+) -> None:
+    """Tests that invalid TATT spectrum options are rejected."""
+    with pytest.raises(ValueError, match=match):
+        make_tatt_power_spectra(
+            None,
+            k=np.geomspace(1e-3, 1.0, 32),
+            z=np.linspace(0.0, 2.0, 16),
+            **options,
+        )

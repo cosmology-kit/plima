@@ -39,6 +39,7 @@ def tatt_templates(
     pad_factor: float = 1.0,
     p_window: tuple[float, float] | None = None,
     c_window: float = 0.75,
+    include_matter_1loop: bool = False,
 ) -> dict[str, FloatArray]:
     """Compute present-day TATT perturbation theory templates.
 
@@ -50,9 +51,11 @@ def tatt_templates(
         pad_factor: FFTLog padding relative to the input grid size.
         p_window: FAST-PT power spectrum tapering window.
         c_window: FAST-PT coefficient tapering parameter.
+        include_matter_1loop: Whether to include the one-loop
+            matter power correction.
 
     Returns:
-        Dictionary of ten one-dimensional TATT templates.
+        TATT templates and optional one-loop matter correction.
 
     Raises:
         ValueError: If the input grids or numerical settings are invalid.
@@ -123,7 +126,7 @@ def tatt_templates(
     tt = calculator.IA_tt(power, **options)
     mix = calculator.IA_mix(power, **options)
 
-    return {
+    templates = {
         "a00e": ta[0],
         "c00e": ta[1],
         "a0e0e": ta[2],
@@ -135,6 +138,11 @@ def tatt_templates(
         "d0ee2": mix[2],
         "d0bb2": mix[3],
     }
+
+    if include_matter_1loop:
+        templates["matter_1loop"] = calculator.one_loop_dd(power, **options)[0]
+
+    return templates
 
 
 def tatt_power_spectra(
@@ -330,10 +338,17 @@ def make_tatt_power_spectra(
     k: ArrayLike,
     z: ArrayLike,
     backend: str = "ccl",
-    nonlinear: bool = True,
+    matter_power_kind: str = "nonlinear",
     log10k_min: float = -4.0,
     log10k_max: float = 2.0,
     nk_per_decade: int = 40,
+    low_extrap: float = -5.0,
+    high_extrap: float = 3.0,
+    pad_factor: float = 1.0,
+    p_window: tuple[float, float] | None = None,
+    c_window: float = 0.75,
+    k_cutoff: float | None = None,
+    n_exp_cutoff: float = 4.0,
     growth_k: float = 0.01,
     return_ia_bb: bool = False,
     **kwargs: Any,
@@ -345,10 +360,18 @@ def make_tatt_power_spectra(
         k: Increasing output wavenumbers in inverse Mpc.
         z: Increasing nonnegative redshifts.
         backend: Cosmological backend: ccl, camb, or class.
-        nonlinear: Whether to use nonlinear leading matter power.
+        matter_power_kind: Leading matter power prescription:
+            linear, nonlinear, or pt (one-loop perturbation theory).
         log10k_min: Lower internal log10 wavenumber limit.
         log10k_max: Upper internal log10 wavenumber limit.
         nk_per_decade: Internal samples per wavenumber decade.
+        low_extrap: Lower log10 wavenumber extrapolation limit.
+        high_extrap: Upper log10 wavenumber extrapolation limit.
+        pad_factor: FFTLog padding relative to the internal grid size.
+        p_window: FAST-PT power spectrum tapering window.
+        c_window: FAST-PT coefficient tapering parameter.
+        k_cutoff: Optional exponential cutoff in inverse Mpc.
+        n_exp_cutoff: Exponential cutoff power.
         growth_k: CAMB reference wavenumber for linear growth.
         return_ia_bb: Whether to include the intrinsic B-mode spectrum.
         **kwargs: Physical TATT model parameters.
@@ -357,6 +380,16 @@ def make_tatt_power_spectra(
         Power spectrum arrays with shape (n_z, n_k) in Mpc cubed.
     """
     k, z = alignment_grid(k, z)
+
+    if matter_power_kind not in ("linear", "nonlinear", "pt"):
+        raise ValueError("matter_power_kind must be linear, nonlinear, or pt.")
+
+    if k_cutoff is not None:
+        if not np.isfinite(k_cutoff) or k_cutoff <= 0:
+            raise ValueError("k_cutoff must be finite and positive.")
+
+    if not np.isfinite(n_exp_cutoff) or n_exp_cutoff <= 0:
+        raise ValueError("n_exp_cutoff must be finite and positive.")
 
     backends = {
         "ccl": ccl_inputs,
@@ -387,16 +420,29 @@ def make_tatt_power_spectra(
         **options,
     )
 
-    templates = tatt_templates(k_pt, linear_power[0])
+    templates = tatt_templates(
+        k_pt,
+        linear_power[0],
+        low_extrap=low_extrap,
+        high_extrap=high_extrap,
+        pad_factor=pad_factor,
+        p_window=p_window,
+        c_window=c_window,
+        include_matter_1loop=matter_power_kind == "pt",
+    )
     templates = interpolate_tatt_templates(k, k_pt, templates)
 
     matter_power, growth, omega_m = inputs(
         cosmo,
         k=k,
         z=z,
-        nonlinear=nonlinear,
+        nonlinear=matter_power_kind == "nonlinear",
         **options,
     )
+
+    if matter_power_kind == "pt":
+        correction = templates.pop("matter_1loop")
+        matter_power = matter_power + growth[:, None] ** 4 * correction
 
     coefficients = tatt_normalized_coefficients(
         z,
@@ -405,10 +451,16 @@ def make_tatt_power_spectra(
         **kwargs,
     )
 
-    return tatt_power_spectra(
+    spectra = tatt_power_spectra(
         matter_power,
         growth,
         templates,
         **coefficients,
         return_ia_bb=return_ia_bb,
     )
+
+    if k_cutoff is not None:
+        window = np.exp(-((k / k_cutoff) ** n_exp_cutoff))
+        spectra = {name: power * window for name, power in spectra.items()}
+
+    return spectra
