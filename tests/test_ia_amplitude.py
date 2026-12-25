@@ -40,7 +40,7 @@ def test_ia_amplitude(model: str, kwargs: dict) -> None:
     np.testing.assert_allclose(ia_amplitude(model, **kwargs), expected)
 
 
-@pytest.mark.parametrize("model", ["tatt", "halo_model"])
+@pytest.mark.parametrize("model", ["ta", "tt", "tatt", "halo_model"])
 def test_spectrum_model(model: str) -> None:
     """Tests that spectrum-based models are rejected."""
     with pytest.raises(ValueError, match="explicit power spectra"):

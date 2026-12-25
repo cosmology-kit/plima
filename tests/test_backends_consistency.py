@@ -314,3 +314,69 @@ def test_tatt_alignment_limit(
         bb = bb(k, a)
 
     np.testing.assert_array_equal(bb, 0.0)
+
+
+@pytest.mark.parametrize("backend", ["ccl", "camb", "class"])
+@pytest.mark.parametrize("matter_power_kind", ["linear", "nonlinear", "pt"])
+@pytest.mark.parametrize("model", ["ta", "tt"])
+def test_restricted_tatt_spectra(
+    cosmologies: dict[str, Any],
+    backend: str,
+    matter_power_kind: str,
+    model: str,
+) -> None:
+    """Tests that TA and TT reproduce the corresponding TATT limits."""
+    k = np.geomspace(1e-3, 5.0, 137)
+    z = np.linspace(0.0, 3.0, 37)
+    a = 1.0 / (1.0 + z[::-1])
+
+    options = {
+        "backend": backend,
+        "k": k,
+        "z": z,
+        "matter_power_kind": matter_power_kind,
+        "log10k_max": 1.0,
+        "return_ia_bb": True,
+    }
+
+    if model == "ta":
+        params = {
+            "a1": -1.5,
+            "a1delta": 0.6,
+            "eta1": 0.7,
+            "eta1delta": -0.4,
+        }
+        reference_params = {**params, "a2": 0.0}
+    else:
+        params = {"a2": 0.8, "eta2": -0.4}
+        reference_params = {
+            **params,
+            "a1": 0.0,
+            "a1delta": 0.0,
+        }
+
+    actual = ia_power_spectra(
+        cosmologies[backend],
+        model,
+        **options,
+        **params,
+    )
+
+    expected = ia_power_spectra(
+        cosmologies[backend],
+        "tatt",
+        **options,
+        **reference_params,
+    )
+
+    assert set(actual) == set(expected)
+
+    for name in expected:
+        values = actual[name]
+        reference = expected[name]
+
+        if backend == "ccl":
+            values = values(k, a)
+            reference = reference(k, a)
+
+        np.testing.assert_array_equal(values, reference)

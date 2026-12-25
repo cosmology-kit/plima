@@ -4,6 +4,7 @@
 
 - Add CAMB and CLASS support for LA and NLA models.
 - Add backend-independent TATT spectra for CCL, CAMB and CLASS.
+- Add standalone TA and TT models using the shared TATT backend.
 - Support linear, nonlinear and one-loop TATT matter power.
 - Add configurable TATT cutoffs and FAST-PT numerical settings.
 - Improve TATT interpolation and numerical convergence.

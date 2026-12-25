@@ -8,8 +8,10 @@ import pyccl.nl_pt as pt
 import pytest
 
 from plima.models.tatt import (
+    ta_amplitudes,
     tatt_amplitudes,
     tatt_normalized_coefficients,
+    tt_amplitudes,
     unity_ia_bias,
 )
 from plima.utils.constants import C1_RHO_CRITICAL, DEFAULT_PIVOT_REDSHIFT
@@ -336,4 +338,67 @@ def test_tatt_normalization_matches_ccl(
             expected,
             rtol=1e-4,
             atol=0.0,
+        )
+
+
+def test_ta_amplitudes() -> None:
+    """Tests that TA is the tidal alignment limit of TATT."""
+    z = np.linspace(0.0, 3.0, 32)
+
+    options = {
+        "a1": -1.5,
+        "a1delta": 0.6,
+        "eta1": 0.7,
+        "eta1delta": -0.4,
+    }
+
+    actual = ta_amplitudes(z, **options)
+    expected = tatt_amplitudes(z, a2=0.0, **options)
+
+    for name in expected:
+        np.testing.assert_array_equal(actual[name], expected[name])
+
+
+def test_tt_amplitudes() -> None:
+    """Tests that TT is the tidal torquing limit of TATT."""
+    z = np.linspace(0.0, 3.0, 32)
+
+    actual = tt_amplitudes(z, a2=0.8, eta2=-0.4)
+    expected = tatt_amplitudes(
+        z,
+        a1=0.0,
+        a2=0.8,
+        a1delta=0.0,
+        eta2=-0.4,
+    )
+
+    for name in expected:
+        np.testing.assert_array_equal(actual[name], expected[name])
+
+
+@pytest.mark.parametrize(
+    ("model", "options"),
+    [
+        ("ta", {"a2": 1.0}),
+        ("ta", {"eta2": 1.0}),
+        ("tt", {"a1": 1.0}),
+        ("tt", {"a1delta": 1.0}),
+        ("tt", {"eta1": 1.0}),
+        ("tt", {"eta1delta": 1.0}),
+    ],
+)
+def test_restricted_tatt_parameters(
+    model: str,
+    options: dict[str, float],
+) -> None:
+    """Tests that inactive model parameters are rejected."""
+    z = np.linspace(0.0, 3.0, 32)
+
+    with pytest.raises(TypeError):
+        tatt_normalized_coefficients(
+            z,
+            growth_factor=np.ones_like(z),
+            omega_m=0.3,
+            model=model,
+            **options,
         )
