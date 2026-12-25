@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+import numpy as np
 from numpy.typing import ArrayLike
 
 from plima.backends.alignment import (
@@ -14,6 +15,7 @@ from plima.backends.alignment import (
 from plima.backends.camb import matter_inputs as camb_inputs
 from plima.backends.ccl import (
     make_ccl_alignment_power_spectra,
+    make_cosmology_calculator,
     to_pk2d,
 )
 from plima.backends.ccl_halo_model import make_ccl_halo_model_power_spectra
@@ -70,11 +72,51 @@ def ia_power_spectra(
             raise ValueError("CCL requires at least four points per grid.")
 
     if model == "halo_model":
-        if backend != "ccl":
-            raise ValueError(f"{model!r} currently requires CCL.")
+        if backend == "ccl":
+            a = redshift_to_scale_factor(z[::-1])
+
+            return make_ccl_halo_model_power_spectra(
+                cosmo,
+                k=k,
+                a=a,
+                **kwargs,
+            )
+
+        if k.size < 4 or z.size < 4:
+            raise ValueError(
+                "The halo model requires at least four "
+                "wavenumbers and redshifts."
+            )
+
+        calculator_options = kwargs.pop("calculator_options", {})
+        prescription = kwargs.get("prescription", "windowed")
+
+        nonlinear = prescription == "windowed" or not kwargs.get(
+            "use_linear_2h", True
+        )
+
+        calculator = make_cosmology_calculator(
+            cosmo,
+            backend=backend,
+            k=k,
+            z=z,
+            nonlinear=nonlinear,
+            **calculator_options,
+        )
 
         a = redshift_to_scale_factor(z[::-1])
-        return make_ccl_halo_model_power_spectra(cosmo, k=k, a=a, **kwargs)
+
+        spectra = make_ccl_halo_model_power_spectra(
+            calculator,
+            k=k,
+            a=a,
+            **kwargs,
+        )
+
+        return {
+            name: np.asarray(power(k, a))[::-1]
+            for name, power in spectra.items()
+        }
 
     if model in ("ta", "tt", "tatt"):
         spectra = make_tatt_power_spectra(

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 import numpy as np
 import pyccl as ccl
 from numpy.typing import ArrayLike
@@ -10,6 +12,20 @@ from plima.backends.alignment import (
     alignment_grid,
     alignment_power_spectra,
 )
+from plima.backends.camb import (
+    background_inputs as camb_background,
+)
+from plima.backends.camb import (
+    cosmology_parameters as camb_parameters,
+)
+from plima.backends.camb import matter_inputs as camb_inputs
+from plima.backends.classy import (
+    background_inputs as class_background,
+)
+from plima.backends.classy import (
+    cosmology_parameters as class_parameters,
+)
+from plima.backends.classy import matter_inputs as class_inputs
 from plima.models.tatt import unity_ia_bias
 from plima.utils.converters import redshift_to_scale_factor
 from plima.utils.types import FloatArray
@@ -19,6 +35,7 @@ from plima.utils.validators import (
 )
 
 __all__ = [
+    "make_cosmology_calculator",
     "make_ccl_alignment_power_spectra",
     "make_ccl_ia_only_wl_tracer",
     "matter_inputs",
@@ -167,3 +184,147 @@ def make_ccl_ia_only_wl_tracer(
         ia_bias=unity_ia_bias(z),
         use_A_ia=False,
     )
+
+
+def make_cosmology_calculator(
+    cosmo: Any,
+    *,
+    backend: str,
+    k: FloatArray,
+    z: FloatArray,
+    nonlinear: bool = True,
+    growth_k: float = 0.01,
+    k_min: float = 5e-5,
+    k_max: float = 15.0,
+    nk: int = 1024,
+    na: int = 128,
+    na_background: int = 500,
+) -> ccl.CosmologyCalculator:
+    """Construct a CCL calculator from an external cosmology.
+
+    The original matter power spectra are preserved without
+    renormalization. The calculator normalization is obtained
+    by integrating the imported linear matter power spectrum.
+
+    Args:
+        cosmo: Computed external cosmology.
+        backend: Cosmological backend, either CAMB or CLASS.
+        k: Requested wavenumbers in inverse Mpc.
+        z: Requested redshifts.
+        nonlinear: Whether to import nonlinear matter power.
+        growth_k: CAMB growth reference wavenumber in inverse Mpc.
+        k_min: Minimum internal wavenumber in inverse Mpc.
+        k_max: Maximum internal wavenumber in inverse Mpc.
+        nk: Number of internal wavenumber samples.
+        na: Number of internal power spectrum scale factors.
+        na_background: Number of background scale factors.
+
+    Returns:
+        CCL calculator containing the external cosmological quantities.
+
+    Raises:
+        ValueError: If the backend or internal grid is invalid.
+    """
+    if backend not in ("camb", "class"):
+        raise ValueError(f"Unsupported calculator backend: {backend!r}.")
+
+    k, z = alignment_grid(k, z)
+
+    if z[0] < 0.0:
+        raise ValueError("Halo model redshifts must be non-negative.")
+
+    if (
+        not np.isfinite(k_min)
+        or not np.isfinite(k_max)
+        or not 0.0 < k_min < k_max
+    ):
+        raise ValueError("Invalid internal wavenumber bounds.")
+
+    for name, size in (
+        ("nk", nk),
+        ("na", na),
+        ("na_background", na_background),
+    ):
+        if not isinstance(size, (int, np.integer)) or size < 4:
+            raise ValueError(f"{name} must be an integer >= 4.")
+
+    k_power = np.geomspace(
+        min(k_min, k[0]),
+        max(k_max, k[-1]),
+        nk,
+    )
+
+    a_power = np.geomspace(
+        1.0 / (1.0 + max(z[-1], 0.01)),
+        1.0,
+        na,
+    )
+
+    z_power = 1.0 / a_power[::-1] - 1.0
+
+    a_background = np.geomspace(
+        min(1e-4, a_power[0]),
+        1.0,
+        na_background,
+    )
+
+    if backend == "camb":
+        parameters = camb_parameters(cosmo)
+        background, growth = camb_background(
+            cosmo,
+            a=a_background,
+            growth_k=growth_k,
+        )
+        inputs = camb_inputs
+        options = {"growth_k": growth_k}
+    else:
+        parameters = class_parameters(cosmo)
+        background, growth = class_background(
+            cosmo,
+            a=a_background,
+        )
+        inputs = class_inputs
+        options = {}
+
+    linear_power, _, _ = inputs(
+        cosmo,
+        k=k_power,
+        z=z_power,
+        nonlinear=False,
+        **options,
+    )
+
+    pk_linear = {
+        "a": a_power,
+        "k": k_power,
+        "delta_matter:delta_matter": linear_power[::-1],
+    }
+
+    pk_nonlin = None
+
+    if nonlinear:
+        nonlinear_power, _, _ = inputs(
+            cosmo,
+            k=k_power,
+            z=z_power,
+            nonlinear=True,
+            **options,
+        )
+
+        pk_nonlin = {
+            "a": a_power,
+            "k": k_power,
+            "delta_matter:delta_matter": nonlinear_power[::-1],
+        }
+
+    calculator = ccl.CosmologyCalculator(
+        **parameters,
+        background=background,
+        growth=growth,
+        pk_linear=pk_linear,
+        pk_nonlin=pk_nonlin,
+    )
+
+    calculator.sigma8()
+
+    return calculator

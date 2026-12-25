@@ -380,3 +380,63 @@ def test_restricted_tatt_spectra(
             reference = reference(k, a)
 
         np.testing.assert_array_equal(values, reference)
+
+
+@pytest.mark.parametrize("backend", ["camb", "class"])
+@pytest.mark.parametrize(
+    "prescription,use_linear_2h",
+    [
+        ("full", True),
+        ("full", False),
+        ("windowed", True),
+    ],
+)
+def test_halo_model_backend_consistency(
+    cosmologies,
+    backend,
+    prescription,
+    use_linear_2h,
+):
+    """Tests that halo model spectra agree across cosmological backends."""
+    k = np.geomspace(1e-3, 5.0, 128)
+    z = np.linspace(0.0, 3.0, 32)
+    a = 1.0 / (1.0 + z[::-1])
+
+    options = {
+        "prescription": prescription,
+        "use_linear_2h": use_linear_2h,
+    }
+
+    reference = ia_power_spectra(
+        cosmologies["ccl"],
+        "halo_model",
+        k=k,
+        z=z,
+        **options,
+    )
+
+    actual = ia_power_spectra(
+        cosmologies[backend],
+        "halo_model",
+        backend=backend,
+        k=k,
+        z=z,
+        **options,
+    )
+
+    assert set(actual) == set(reference)
+
+    tolerance = 1e-3 if prescription == "full" and use_linear_2h else 3e-3
+
+    for name, power in actual.items():
+        expected = reference[name](k, a)[::-1]
+
+        assert power.shape == (z.size, k.size)
+        assert np.all(np.isfinite(power))
+
+        np.testing.assert_allclose(
+            power,
+            expected,
+            rtol=0.0,
+            atol=tolerance * np.max(np.abs(expected)),
+        )
