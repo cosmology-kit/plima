@@ -42,6 +42,7 @@ __all__ = [
     "ia_const_amp",
     "ia_mass_amp",
     "ia_mass_z_amp",
+    "ia_pop_amp",
     "ia_lum_amp",
     "ia_lum_broken_amp",
     "ia_z_amp",
@@ -378,6 +379,62 @@ def ia_lum_broken_amp(
     )
 
     return np.asarray(amplitude * ratio**beta, dtype=np.float64)
+
+
+@register_ia_model("la_pop", family="la")
+@register_ia_model("nla_pop", family="nla")
+def ia_pop_amp(
+    *,
+    amps: ArrayLike,
+    fracs: ArrayLike,
+) -> NDArray[np.float64]:
+    """Return the effective amplitude of mixed galaxy populations.
+
+    Assumes deterministic linear or nonlinear alignment responses
+    to the same underlying tidal field. Population fractions
+    represent the relative weights of the populations in the
+    combined shape sample.
+
+    This prescription does not describe stochastic alignment
+    correlations or independent satellite halo contributions.
+
+    Args:
+        amps: Population alignment amplitudes with shape
+            (n_pop,) or (n_pop, n_z).
+        fracs: Population fractions with shape (n_pop,) or
+            (n_pop, n_z). Fractions must sum to unity at each
+            redshift.
+
+    Returns:
+        Effective scalar or redshift dependent alignment amplitude.
+
+    Raises:
+        ValueError: If inputs have invalid shapes, contain nonfinite
+            values, or have invalid population fractions.
+    """
+    amps = as_finite_float_array(amps, name="amps")
+    fracs = as_finite_float_array(fracs, name="fracs")
+
+    for name, values in (("amps", amps), ("fracs", fracs)):
+        if values.ndim not in (1, 2) or values.size == 0:
+            raise ValueError(
+                f"{name} must have shape (n_pop,) or (n_pop, n_z)."
+            )
+
+    if amps.shape[0] != fracs.shape[0]:
+        raise ValueError("Population counts must match.")
+
+    validate_frac(fracs, name="fracs")
+
+    if not np.allclose(np.sum(fracs, axis=0), 1.0, rtol=0.0, atol=1e-10):
+        raise ValueError("Population fractions must sum to unity.")
+
+    if amps.ndim < fracs.ndim:
+        amps = amps[:, None]
+    elif fracs.ndim < amps.ndim:
+        fracs = fracs[:, None]
+
+    return np.asarray(np.sum(amps * fracs, axis=0), dtype=np.float64)
 
 
 def ia_response(

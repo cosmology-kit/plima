@@ -108,7 +108,17 @@ def test_invalid_spectrum_inputs(
 @pytest.mark.parametrize("family", ["la", "nla"])
 @pytest.mark.parametrize(
     "suffix",
-    ["", "_z", "_m", "_m_z", "_lumfunc", "_z_powlaw", "_lum", "_lum_broken"],
+    [
+        "",
+        "_z",
+        "_m",
+        "_m_z",
+        "_lumfunc",
+        "_z_powlaw",
+        "_lum",
+        "_lum_broken",
+        "_pop",
+    ],
 )
 def test_resolve_alignment_model(family: str, suffix: str) -> None:
     """Tests that alignment models select the correct matter power."""
