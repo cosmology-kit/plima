@@ -627,3 +627,99 @@ def test_halo_model_rejects_empty_grids(
     """Tests that halo model spectra reject empty calculation grids."""
     with pytest.raises(ValueError, match="nonempty"):
         make_ccl_halo_model_ia_power_spectra(cosmo, k=k, a=a)
+
+
+def test_halo_model_custom_hod(
+    cosmo: ccl.Cosmology,
+    k: np.ndarray,
+    a: np.ndarray,
+) -> None:
+    """Tests that custom HOD parameters modify satellite alignment spectra."""
+    default = ia_power_spectra(cosmo, "halo_model", k=k, a=a)
+
+    custom = ia_power_spectra(
+        cosmo,
+        "halo_model",
+        k=k,
+        a=a,
+        hod_kwargs={"log10Mmin_0": 13.0, "log10M1_0": 14.0},
+    )
+
+    for name in default:
+        values = custom[name](k, a)
+        assert np.all(np.isfinite(values))
+        assert not np.allclose(values, default[name](k, a))
+
+
+def test_halo_model_custom_ingredients(
+    cosmo: ccl.Cosmology,
+    k: np.ndarray,
+    a: np.ndarray,
+) -> None:
+    """Tests that explicit default halo ingredients reproduce default spectra."""
+    mass_def = ccl.halos.MassDef200m
+
+    hmc = ccl.halos.HMCalculator(
+        mass_function=ccl.halos.MassFuncTinker10(mass_def=mass_def),
+        halo_bias=ccl.halos.HaloBiasTinker10(mass_def=mass_def),
+        mass_def=mass_def,
+    )
+
+    concentration = ccl.halos.ConcentrationDuffy08(mass_def=mass_def)
+
+    default = ia_power_spectra(cosmo, "halo_model", k=k, a=a)
+
+    custom = ia_power_spectra(
+        cosmo,
+        "halo_model",
+        k=k,
+        a=a,
+        hmc=hmc,
+        concentration=concentration,
+    )
+
+    for name in default:
+        np.testing.assert_allclose(
+            custom[name](k, a),
+            default[name](k, a),
+            rtol=1e-10,
+            atol=1e-12,
+        )
+
+
+def test_halo_model_rejects_inconsistent_mass_definition(
+    cosmo: ccl.Cosmology,
+    k: np.ndarray,
+    a: np.ndarray,
+) -> None:
+    """Tests that inconsistent halo mass definitions are rejected."""
+    concentration = ccl.halos.ConcentrationDuffy08(mass_def="200c")
+
+    with pytest.raises(ValueError, match="mass definition"):
+        make_ccl_halo_model_ia_power_spectra(
+            cosmo,
+            k=k,
+            a=a,
+            mass_def="200m",
+            concentration=concentration,
+        )
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["a1h", "b", "mass_def", "concentration"],
+)
+def test_halo_model_rejects_reserved_hod_parameters(
+    cosmo: ccl.Cosmology,
+    k: np.ndarray,
+    a: np.ndarray,
+    name: str,
+) -> None:
+    """Tests that HOD kwargs cannot override explicit model parameters."""
+    with pytest.raises(ValueError, match="hod_kwargs"):
+        make_ccl_halo_model_ia_power_spectra(
+            cosmo,
+            k=k,
+            a=a,
+            hod_kwargs={name: None},
+        )

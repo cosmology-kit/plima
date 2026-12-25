@@ -142,7 +142,10 @@ def make_ccl_halo_model_ia_power_spectra(
     eta_ia: float = 0.0,
     eta_1h: float = 0.0,
     z_pivot: float = DEFAULT_PIVOT_REDSHIFT,
-    mass_def: str = "200m",
+    mass_def: str | ccl.halos.MassDef | None = None,
+    hmc: ccl.halos.HMCalculator | None = None,
+    concentration: ccl.halos.Concentration | None = None,
+    hod_kwargs: dict[str, Any] | None = None,
     use_linear_2h: bool = True,
 ) -> dict[str, Any]:
     """Return CCL halo model IA power spectrum components.
@@ -157,9 +160,12 @@ def make_ccl_halo_model_ia_power_spectra(
         eta_ia: Central alignment redshift evolution index.
         eta_1h: Satellite alignment redshift evolution index.
         z_pivot: Pivot redshift for alignment amplitudes.
-        mass_def: Halo mass definition passed to CCL.
-        use_linear_2h: If True, use linear matter power for central two halo
-            terms.
+        mass_def: Halo mass definition. Defaults to the calculator's mass
+            definition if supplied, otherwise ``200m``.
+        hmc: Optional CCL halo model calculator.
+        concentration: Optional CCL concentration relation.
+        hod_kwargs: Additional keyword arguments for SatelliteShearHOD.
+        use_linear_2h: If True, use linear matter power for two halo terms.
 
     Returns:
         Dictionary containing CCL ``Pk2D`` component spectra.
@@ -195,21 +201,40 @@ def make_ccl_halo_model_ia_power_spectra(
         z_pivot=z_pivot,
     )
 
-    concentration = ccl.halos.ConcentrationDuffy08(mass_def=mass_def)
-    mass_function = ccl.halos.MassFuncTinker10(mass_def=mass_def)
-    halo_bias = ccl.halos.HaloBiasTinker10(mass_def=mass_def)
+    if mass_def is None:
+        mass_def = hmc.mass_def if hmc is not None else "200m"
 
-    hmc = ccl.halos.HMCalculator(
-        mass_function=mass_function,
-        halo_bias=halo_bias,
-        mass_def=mass_def,
-    )
+    mass_def = ccl.halos.MassDef.create_instance(mass_def)
+
+    if hmc is None:
+        hmc = ccl.halos.HMCalculator(
+            mass_function=ccl.halos.MassFuncTinker10(mass_def=mass_def),
+            halo_bias=ccl.halos.HaloBiasTinker10(mass_def=mass_def),
+            mass_def=mass_def,
+        )
+    elif hmc.mass_def != mass_def:
+        msg = "hmc and mass_def must use the same mass definition."
+        raise ValueError(msg)
+
+    if concentration is None:
+        concentration = ccl.halos.ConcentrationDuffy08(mass_def=mass_def)
+    elif concentration.mass_def != mass_def:
+        msg = "concentration and mass_def must use the same mass definition."
+        raise ValueError(msg)
+
+    hod_kwargs = {} if hod_kwargs is None else dict(hod_kwargs)
+
+    reserved = {"mass_def", "concentration", "a1h", "b"}
+    if reserved.intersection(hod_kwargs):
+        msg = "hod_kwargs cannot override explicit halo model parameters."
+        raise ValueError(msg)
 
     satellite_shear = ccl.halos.SatelliteShearHOD(
         concentration=concentration,
         mass_def=mass_def,
         a1h=float(parameters["a1h"][0]),
         b=b,
+        **hod_kwargs,
     )
 
     matter_profile = ccl.halos.HaloProfileNFW(
@@ -461,7 +486,10 @@ def make_ccl_halo_model_power_spectra(
     z_pivot: float = DEFAULT_PIVOT_REDSHIFT,
     k_1h: float | None = None,
     k_2h: float | None = None,
-    mass_def: str = "200m",
+    mass_def: str | ccl.halos.MassDef | None = None,
+    hmc: ccl.halos.HMCalculator | None = None,
+    concentration: ccl.halos.Concentration | None = None,
+    hod_kwargs: dict[str, Any] | None = None,
     use_linear_2h: bool = True,
 ) -> dict[str, ccl.Pk2D]:
     """Return windowed halo model intrinsic alignment spectra.
@@ -478,9 +506,12 @@ def make_ccl_halo_model_power_spectra(
         z_pivot: Pivot redshift for alignment amplitudes.
         k_1h: One halo transition scale.
         k_2h: Two halo damping scale.
-        mass_def: Halo mass definition passed to CCL.
-        use_linear_2h: If True, use linear matter power for central two halo
-            terms.
+        mass_def: Halo mass definition. Defaults to the calculator's mass
+            definition if supplied, otherwise ``200m``.
+        hmc: Optional CCL halo model calculator.
+        concentration: Optional CCL concentration relation.
+        hod_kwargs: Additional keyword arguments for SatelliteShearHOD.
+        use_linear_2h: If True, use linear matter power for two halo terms.
 
     Returns:
         Matter intrinsic and intrinsic intrinsic power spectra.
@@ -496,6 +527,9 @@ def make_ccl_halo_model_power_spectra(
         eta_1h=eta_1h,
         z_pivot=z_pivot,
         mass_def=mass_def,
+        hmc=hmc,
+        concentration=concentration,
+        hod_kwargs=hod_kwargs,
         use_linear_2h=use_linear_2h,
     )
 
