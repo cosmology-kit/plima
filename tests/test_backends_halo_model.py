@@ -8,7 +8,7 @@ import numpy as np
 import pyccl as ccl
 import pytest
 
-from plima import ia_power_spectra
+from plima import ia_power_spectra, register_ia_model
 from plima.backends.ccl import pk2d_from_array, power_grid
 from plima.backends.halo_model import (
     _halo_model_power_spectra,
@@ -16,7 +16,10 @@ from plima.backends.halo_model import (
     halo_model_power_components,
     halo_model_windowed_power_spectra,
 )
+from plima.models import model_registry
+from plima.models.halo_model import halo_model_ia_parameters
 from plima.utils.constants import C1_RHO_CRITICAL
+from plima.utils.types import FloatArray
 
 
 @pytest.fixture
@@ -923,4 +926,98 @@ def test_halo_model_full_rejects_windowing_scales(
             z=1.0 / a[::-1] - 1.0,
             prescription="full",
             **{name: 2.0},
+        )
+
+
+@pytest.mark.parametrize("prescription", ["full", "windowed"])
+def test_registered_custom_halo_model(
+    cosmo: ccl.Cosmology,
+    k: np.ndarray,
+    a: np.ndarray,
+    monkeypatch: pytest.MonkeyPatch,
+    prescription: str,
+) -> None:
+    """Tests that registered halo models are evaluated exactly once."""
+    monkeypatch.setattr(
+        model_registry,
+        "MODEL_REGISTRY",
+        model_registry.MODEL_REGISTRY.copy(),
+    )
+
+    calls = []
+
+    @register_ia_model("custom_halo", family="halo_model")
+    def custom_model(z: FloatArray) -> dict[str, FloatArray]:
+        calls.append(z.copy())
+        return halo_model_ia_parameters(
+            z,
+            a_ia=1.7,
+            a1h=0.002,
+            b=-1.8,
+            eta_ia=0.5,
+            eta_1h=0.7,
+        )
+
+    z = 1.0 / a[::-1] - 1.0
+
+    actual = ia_power_spectra(
+        cosmo,
+        "custom_halo",
+        k=k,
+        z=z,
+        prescription=prescription,
+    )
+
+    expected = ia_power_spectra(
+        cosmo,
+        "halo_model",
+        k=k,
+        z=z,
+        prescription=prescription,
+        a_ia=1.7,
+        a1h=0.002,
+        b=-1.8,
+        eta_ia=0.5,
+        eta_1h=0.7,
+    )
+
+    assert len(calls) == 1
+    np.testing.assert_allclose(calls[0], z[::-1])
+
+    assert actual.keys() == expected.keys()
+
+    for name in expected:
+        np.testing.assert_allclose(
+            actual[name](k, a),
+            expected[name](k, a),
+            rtol=1e-10,
+            atol=1e-12,
+        )
+
+
+def test_halo_model_rejects_evolving_satellite_slope(
+    cosmo: ccl.Cosmology,
+    k: np.ndarray,
+    a: np.ndarray,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Tests that unsupported evolving satellite slopes are rejected."""
+    monkeypatch.setattr(
+        model_registry,
+        "MODEL_REGISTRY",
+        model_registry.MODEL_REGISTRY.copy(),
+    )
+
+    @register_ia_model("evolving_slope", family="halo_model")
+    def custom_model(z: FloatArray) -> dict[str, FloatArray]:
+        parameters = halo_model_ia_parameters(z)
+        parameters["b"] = -2.0 + 0.1 * z
+        return parameters
+
+    with pytest.raises(ValueError, match="b must be constant"):
+        ia_power_spectra(
+            cosmo,
+            "evolving_slope",
+            k=k,
+            z=1.0 / a[::-1] - 1.0,
         )

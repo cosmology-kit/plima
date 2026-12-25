@@ -15,8 +15,8 @@ from plima.backends.ccl import (
     power_grid,
 )
 from plima.models.alignment import alignment_response
-from plima.models.halo_model import halo_model_ia_parameters
-from plima.utils.constants import C1_RHO_CRITICAL, DEFAULT_PIVOT_REDSHIFT
+from plima.models.model_registry import get_model, get_model_family
+from plima.utils.constants import C1_RHO_CRITICAL
 from plima.utils.converters import redshift_to_scale_factor
 from plima.utils.types import FloatArray
 from plima.utils.validators import (
@@ -77,18 +77,14 @@ def halo_model_power_components(
     *,
     k: ArrayLike,
     a: ArrayLike,
-    a_ia: float = 1.0,
-    a1h: float = 0.001,
-    b: float = -2.0,
-    eta_ia: float = 0.0,
-    eta_1h: float = 0.0,
-    z_pivot: float = DEFAULT_PIVOT_REDSHIFT,
+    model: str = "halo_model",
     mass_def: str | ccl.halos.MassDef | None = None,
     hmc: ccl.halos.HMCalculator | None = None,
     concentration: ccl.halos.Concentration | None = None,
     hod_kwargs: dict[str, Any] | None = None,
     use_linear_2h: bool = True,
     include_2h: bool = True,
+    **kwargs: Any,
 ) -> dict[str, Any]:
     """Return CCL halo model IA power spectrum components.
 
@@ -101,12 +97,7 @@ def halo_model_power_components(
         cosmo: CCL cosmology or cosmology calculator.
         k: Comoving wavenumber array in inverse Mpc.
         a: Scale factor array.
-        a_ia: Effective central intrinsic alignment amplitude.
-        a1h: Satellite one halo alignment amplitude.
-        b: Satellite shear radial power law slope.
-        eta_ia: Central alignment redshift evolution index.
-        eta_1h: Satellite alignment redshift evolution index.
-        z_pivot: Pivot redshift for alignment amplitudes.
+        model: Registered halo model parameterization.
         mass_def: Halo mass definition. Defaults to the calculator's mass
             definition if supplied, otherwise ``200m``.
         hmc: Optional CCL halo model calculator.
@@ -114,6 +105,7 @@ def halo_model_power_components(
         hod_kwargs: Additional keyword arguments for SatelliteShearHOD.
         use_linear_2h: If True, use linear matter power for two halo terms.
         include_2h: Whether to calculate explicit two halo contributions.
+        **kwargs: Physical model parameters.
 
     Returns:
         Dictionary containing CCL ``Pk2D`` component spectra.
@@ -121,6 +113,39 @@ def halo_model_power_components(
     Raises:
         ValueError: If any numerical input is not finite.
         ValueError: If any wavenumber or scale factor value is not positive.
+    """
+    k, a = _halo_grid(k, a)
+    parameters = _halo_parameters(model, a, **kwargs)
+
+    return _halo_components(
+        cosmo,
+        k=k,
+        a=a,
+        parameters=parameters,
+        mass_def=mass_def,
+        hmc=hmc,
+        concentration=concentration,
+        hod_kwargs=hod_kwargs,
+        use_linear_2h=use_linear_2h,
+        include_2h=include_2h,
+    )
+
+
+def _halo_grid(
+    k: ArrayLike,
+    a: ArrayLike,
+) -> tuple[FloatArray, FloatArray]:
+    """Validate halo model calculation grids.
+
+    Args:
+        k: Wavenumber grid in inverse Mpc.
+        a: Scale factor grid.
+
+    Returns:
+        Validated wavenumber and scale factor arrays.
+
+    Raises:
+        ValueError: If either grid is invalid.
     """
     k = as_finite_float_array(k, name="k")
     a = as_finite_float_array(a, name="a")
@@ -139,16 +164,73 @@ def halo_model_power_components(
 
     validate_positive(k, name="k")
     validate_positive(a, name="a")
-    parameters = halo_model_ia_parameters(
-        1.0 / a - 1.0,
-        a_ia=a_ia,
-        a1h=a1h,
-        b=b,
-        eta_ia=eta_ia,
-        eta_1h=eta_1h,
-        z_pivot=z_pivot,
-    )
+    return k, a
 
+
+def _halo_parameters(
+    model: str,
+    a: FloatArray,
+    **kwargs: Any,
+) -> dict[str, FloatArray]:
+    """Evaluate the registered halo model on the scale factor grid.
+
+    Args:
+        model: Registered halo model name.
+        a: Scale factor grid.
+        **kwargs: Physical model parameters.
+
+    Returns:
+        Evaluated central and satellite alignment parameters.
+
+    Raises:
+        ValueError: If the model family or parameter arrays are invalid.
+    """
+    if get_model_family(model) != "halo_model":
+        raise ValueError(f"{model!r} is not a halo model.")
+
+    values = get_model(model)(1.0 / a - 1.0, **kwargs)
+
+    parameters = {}
+    for name in ("a_ia", "a1h", "b"):
+        array = as_finite_float_array(values[name], name=name)
+        parameters[name] = np.broadcast_to(array, a.shape)
+
+    if not np.all(parameters["b"] == parameters["b"][0]):
+        raise ValueError("The satellite slope b must be constant.")
+
+    return parameters
+
+
+def _halo_components(
+    cosmo: Any,
+    *,
+    k: FloatArray,
+    a: FloatArray,
+    parameters: dict[str, FloatArray],
+    mass_def: str | ccl.halos.MassDef | None,
+    hmc: ccl.halos.HMCalculator | None,
+    concentration: ccl.halos.Concentration | None,
+    hod_kwargs: dict[str, Any] | None,
+    use_linear_2h: bool,
+    include_2h: bool,
+) -> dict[str, ccl.Pk2D]:
+    """Calculate halo spectra from evaluated physical parameters.
+
+    Args:
+        cosmo: CCL cosmology or cosmology calculator.
+        k: Wavenumber grid in inverse Mpc.
+        a: Scale factor grid.
+        parameters: Evaluated halo alignment parameters.
+        mass_def: Halo mass definition.
+        hmc: Optional halo model calculator.
+        concentration: Optional concentration relation.
+        hod_kwargs: Additional satellite profile parameters.
+        use_linear_2h: Whether to use linear two halo matter power.
+        include_2h: Whether to calculate two halo contributions.
+
+    Returns:
+        Halo model component power spectra.
+    """
     if mass_def is None:
         mass_def = hmc.mass_def if hmc is not None else "200m"
 
@@ -181,7 +263,7 @@ def halo_model_power_components(
         concentration=concentration,
         mass_def=mass_def,
         a1h=float(parameters["a1h"][0]),
-        b=b,
+        b=float(parameters["b"][0]),
         **hod_kwargs,
     )
 
@@ -347,23 +429,7 @@ def halo_model_windowed_power_spectra(
         ValueError: If any wavenumber, scale factor, or transition scale is not
             positive.
     """
-    k = as_finite_float_array(k, name="k")
-    a = as_finite_float_array(a, name="a")
-
-    if k.ndim != 1:
-        msg = "k must be one dimensional."
-        raise ValueError(msg)
-
-    if a.ndim != 1:
-        msg = "a must be one dimensional."
-        raise ValueError(msg)
-
-    if k.size == 0 or a.size == 0:
-        msg = "k and a must be nonempty."
-        raise ValueError(msg)
-
-    validate_positive(k, name="k")
-    validate_positive(a, name="a")
+    k, a = _halo_grid(k, a)
     validate_finite(a_ia, name="a_ia")
 
     if k_1h is None:
@@ -431,12 +497,7 @@ def _halo_model_power_spectra(
     *,
     k: ArrayLike,
     a: ArrayLike,
-    a_ia: float = 1.0,
-    a1h: float = 0.001,
-    b: float = -2.0,
-    eta_ia: float = 0.0,
-    eta_1h: float = 0.0,
-    z_pivot: float = DEFAULT_PIVOT_REDSHIFT,
+    model: str = "halo_model",
     k_1h: float | None = None,
     k_2h: float | None = None,
     mass_def: str | ccl.halos.MassDef | None = None,
@@ -445,6 +506,7 @@ def _halo_model_power_spectra(
     hod_kwargs: dict[str, Any] | None = None,
     use_linear_2h: bool = True,
     prescription: str = "windowed",
+    **kwargs: Any,
 ) -> dict[str, ccl.Pk2D]:
     """Return halo model intrinsic alignment power spectra.
 
@@ -465,12 +527,7 @@ def _halo_model_power_spectra(
         cosmo: CCL cosmology or cosmology calculator.
         k: Comoving wavenumber array in inverse Mpc.
         a: Scale factor array.
-        a_ia: Effective central intrinsic alignment amplitude.
-        a1h: Satellite one halo alignment amplitude.
-        b: Satellite shear radial power law slope.
-        eta_ia: Central alignment redshift evolution index.
-        eta_1h: Satellite alignment redshift evolution index.
-        z_pivot: Pivot redshift for alignment amplitudes.
+        model: Registered halo model parameterization.
         k_1h: One halo transition scale in inverse Mpc.
         k_2h: Two halo damping scale in inverse Mpc.
         mass_def: Halo mass definition. Defaults to the calculator's mass
@@ -481,6 +538,7 @@ def _halo_model_power_spectra(
         use_linear_2h: Whether to use linear matter power for the full
             prescription.
         prescription: Either ``full`` or ``windowed``.
+        **kwargs: Physical model parameters.
 
     Returns:
         Matter intrinsic and intrinsic intrinsic power spectra.
@@ -493,16 +551,14 @@ def _halo_model_power_spectra(
         msg = "Windowing scales require the windowed prescription."
         raise ValueError(msg)
 
-    components = halo_model_power_components(
+    k, a = _halo_grid(k, a)
+    parameters = _halo_parameters(model, a, **kwargs)
+
+    components = _halo_components(
         cosmo,
         k=k,
         a=a,
-        a_ia=a_ia,
-        a1h=a1h,
-        b=b,
-        eta_ia=eta_ia,
-        eta_1h=eta_1h,
-        z_pivot=z_pivot,
+        parameters=parameters,
         mass_def=mass_def,
         hmc=hmc,
         concentration=concentration,
@@ -516,13 +572,6 @@ def _halo_model_power_spectra(
             "matter_intrinsic": components["gi_total"],
             "intrinsic_intrinsic": components["ii_total"],
         }
-
-    parameters = halo_model_ia_parameters(
-        1.0 / np.asarray(a) - 1.0,
-        a_ia=a_ia,
-        eta_ia=eta_ia,
-        z_pivot=z_pivot,
-    )
 
     spectra = halo_model_windowed_power_spectra(
         cosmo,

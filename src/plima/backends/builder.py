@@ -70,6 +70,7 @@ def ia_power_spectra(
             k=k,
             z=z,
             backend=backend,
+            model=model,
             **kwargs,
         )
 
