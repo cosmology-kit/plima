@@ -286,7 +286,7 @@ def make_cosmology_calculator(
         inputs = class_inputs
         options = {}
 
-    linear_power, _, _ = inputs(
+    linear_power, _, omega_m = inputs(
         cosmo,
         k=k_power,
         z=z_power,
@@ -324,6 +324,17 @@ def make_cosmology_calculator(
         pk_linear=pk_linear,
         pk_nonlin=pk_nonlin,
     )
+
+    if not np.isclose(
+        calculator["Omega_m"],
+        omega_m,
+        rtol=1e-5,
+        atol=0.0,
+    ):
+        raise ValueError(
+            "The source matter density cannot be reproduced "
+            "by the CCL calculator."
+        )
 
     calculator.sigma8()
 

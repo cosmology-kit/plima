@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 import numpy as np
+from camb.constants import COBE_CMBTemp, neutrino_mass_fac
 from numpy.typing import ArrayLike
 from scipy.interpolate import CubicSpline
 
@@ -79,7 +80,7 @@ def matter_inputs(
     return matter_power, growth, omega_m
 
 
-def cosmology_parameters(cosmo: CAMBdata) -> dict[str, float]:
+def cosmology_parameters(cosmo: CAMBdata) -> dict[str, float | list[float]]:
     """Extract cosmological parameters for CCL calculator mode.
 
     Args:
@@ -93,15 +94,46 @@ def cosmology_parameters(cosmo: CAMBdata) -> dict[str, float]:
     """
     params = cosmo.Params
 
-    if params.num_nu_massive:
-        raise ValueError(
-            "The halo model CAMB adapter does not yet support "
-            "massive neutrinos."
-        )
-
     if params.DarkEnergy.use_tabulated_w:
         raise ValueError(
             "Tabulated dark energy is not supported by the halo model adapter."
+        )
+
+    masses = 0.0
+    temperature = 0.71611
+    neff = params.N_eff
+
+    if params.num_nu_massive:
+        numbers = np.asarray(params.nu_mass_numbers, dtype=int)
+        degeneracies = np.asarray(params.nu_mass_degeneracies)
+        fractions = np.asarray(params.nu_mass_fractions)
+
+        temperatures = (4.0 / 11.0) ** (1.0 / 3.0) * (
+            degeneracies / numbers
+        ) ** 0.25
+
+        if not np.allclose(temperatures, temperatures[0], rtol=1e-8):
+            raise ValueError(
+                "Unequal neutrino temperatures are not supported."
+            )
+
+        temperature = float(temperatures[0])
+
+        mass_sum = (
+            params.omnuh2
+            * neutrino_mass_fac
+            * (COBE_CMBTemp / params.TCMB) ** 3
+            / (temperature / (4.0 / 11.0) ** (1.0 / 3.0)) ** 3
+        )
+
+        masses = np.repeat(
+            mass_sum * fractions / numbers,
+            numbers,
+        ).tolist()
+
+        neff = (
+            params.num_nu_massless
+            + sum(numbers) * (temperature / (4.0 / 11.0) ** (1.0 / 3.0)) ** 4
         )
 
     return {
@@ -112,9 +144,10 @@ def cosmology_parameters(cosmo: CAMBdata) -> dict[str, float]:
         "h": params.H0 / 100.0,
         "n_s": params.InitPower.ns,
         "A_s": params.InitPower.As,
-        "Neff": params.num_nu_massless,
+        "Neff": neff,
         "T_CMB": params.TCMB,
-        "m_nu": 0.0,
+        "m_nu": masses,
+        "T_ncdm": temperature,
         "w0": params.DarkEnergy.w,
         "wa": params.DarkEnergy.wa,
     }

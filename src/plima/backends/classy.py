@@ -54,7 +54,7 @@ def matter_inputs(
     return matter_power, growth, cosmo.Omega_m()
 
 
-def cosmology_parameters(cosmo: Class) -> dict[str, float]:
+def cosmology_parameters(cosmo: Class) -> dict[str, float | list[float]]:
     """Extract cosmological parameters for CCL calculator mode.
 
     Args:
@@ -66,11 +66,47 @@ def cosmology_parameters(cosmo: Class) -> dict[str, float]:
     Raises:
         ValueError: If the cosmology cannot be translated faithfully.
     """
-    if cosmo.pars.get("N_ncdm", 0):
-        raise ValueError(
-            "The halo model CLASS adapter does not yet support "
-            "massive neutrinos."
-        )
+    count = int(cosmo.pars.get("N_ncdm", 0))
+    masses = 0.0
+    temperature = 0.71611
+
+    if count:
+        if "m_ncdm" not in cosmo.pars:
+            raise ValueError("Explicit CLASS neutrino masses are required.")
+
+        masses = [
+            float(value) for value in str(cosmo.pars["m_ncdm"]).split(",")
+        ]
+
+        temperatures = [
+            float(value)
+            for value in str(cosmo.pars.get("T_ncdm", "0.71611")).split(",")
+        ]
+
+        if len(masses) != count:
+            raise ValueError("Inconsistent CLASS neutrino masses.")
+
+        if not np.allclose(temperatures, temperatures[0], rtol=1e-8):
+            raise ValueError(
+                "Unequal neutrino temperatures are not supported."
+            )
+
+        temperature = temperatures[0]
+
+        for name, default in (
+            ("deg_ncdm", "1"),
+            ("ksi_ncdm", "0"),
+            ("use_ncdm_psd_files", "0"),
+        ):
+            values = [
+                float(value)
+                for value in str(cosmo.pars.get(name, default)).split(",")
+            ]
+
+            if not np.allclose(values, float(default)):
+                raise ValueError(
+                    f"Unsupported CLASS neutrino configuration: {name}."
+                )
 
     if cosmo.Omega_fld() != 0.0 and cosmo.Omega_Lambda() != 0.0:
         raise ValueError(
@@ -88,7 +124,8 @@ def cosmology_parameters(cosmo: Class) -> dict[str, float]:
         "A_s": cosmo.get_current_derived_parameters(["A_s"])["A_s"],
         "Neff": cosmo.Neff(),
         "T_CMB": cosmo.T_cmb(),
-        "m_nu": 0.0,
+        "m_nu": masses,
+        "T_ncdm": temperature,
         "w0": float(cosmo.pars.get("w0_fld", -1.0)),
         "wa": float(cosmo.pars.get("wa_fld", 0.0)),
     }
