@@ -1,4 +1,4 @@
-"""CLASS power spectra for linear and nonlinear intrinsic alignments."""
+"""Cosmological inputs from CLASS."""
 
 from __future__ import annotations
 
@@ -16,6 +16,7 @@ __all__ = [
     "background_inputs",
     "cosmology_parameters",
     "matter_inputs",
+    "matter_power_grid",
 ]
 
 
@@ -42,6 +43,34 @@ def matter_inputs(
         [cosmo.scale_independent_growth_factor(float(zz)) for zz in z]
     )
 
+    matter_power = matter_power_grid(
+        cosmo,
+        k=k,
+        z=z,
+        nonlinear=nonlinear,
+    )
+
+    return matter_power, growth, cosmo.Omega_m()
+
+
+def matter_power_grid(
+    cosmo: Class,
+    *,
+    k: ArrayLike,
+    z: ArrayLike,
+    nonlinear: bool,
+) -> FloatArray:
+    """Extract the matter power spectrum on a validated grid.
+
+    Args:
+        cosmo: Computed cosmology.
+        k: Wavenumbers in inverse Mpc.
+        z: Redshifts.
+        nonlinear: Whether to use nonlinear matter power.
+
+    Returns:
+        Matter power in Mpc cubed with shape (n_z, n_k).
+    """
     k_grid = np.broadcast_to(k, (z.size, k.size)).copy()
 
     matter_power = cosmo.get_pk_all(
@@ -51,7 +80,7 @@ def matter_inputs(
         interpolation="accurate",
     )
 
-    return matter_power, growth, cosmo.Omega_m()
+    return matter_power
 
 
 def cosmology_parameters(cosmo: Class) -> dict[str, float | list[float]]:

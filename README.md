@@ -19,7 +19,14 @@ with support for CCL, CAMB and CLASS.
 | TA | Yes | Yes | Yes |
 | TT | Yes | Yes | Yes |
 | TATT | Yes | Yes | Yes |
-| Halo model IA | Yes | | |
+| Halo model IA | Yes | Yes | Yes |
+
+Halo model calculations use shared CCL halo integration machinery
+with cosmological inputs from the selected backend. CAMB and CLASS
+must provide matter power over the internal halo integration grid.
+Standard thermal massive neutrinos with a common temperature are
+supported, subject to the cosmology translation constraints.
+CAMB neutrino mass reconstruction is approximate.
 
 ## Installation
 

@@ -10,6 +10,9 @@ import pytest
 from classy import Class
 
 from plima import ia_power_spectra
+from plima.backends.camb import matter_power_grid as camb_power
+from plima.backends.ccl import make_cosmology_calculator
+from plima.backends.classy import matter_power_grid as class_power
 
 
 @pytest.fixture(scope="module")
@@ -392,11 +395,11 @@ def test_restricted_tatt_spectra(
     ],
 )
 def test_halo_model_backend_consistency(
-    cosmologies,
-    backend,
-    prescription,
-    use_linear_2h,
-):
+    cosmologies: dict[str, Any],
+    backend: str,
+    prescription: str,
+    use_linear_2h: bool,
+) -> None:
     """Tests that halo model spectra agree across cosmological backends."""
     k = np.geomspace(1e-3, 5.0, 128)
     z = np.linspace(0.0, 3.0, 32)
@@ -440,3 +443,153 @@ def test_halo_model_backend_consistency(
             rtol=0.0,
             atol=tolerance * np.max(np.abs(expected)),
         )
+
+
+@pytest.mark.parametrize("backend", ["camb", "class"])
+def test_calculator_preserves_power(
+    cosmologies: dict[str, Any],
+    backend: str,
+) -> None:
+    """Tests that imported matter power is not renormalized."""
+    cosmo = cosmologies[backend]
+    k = np.geomspace(5e-5, 15.0, 1024)
+    a = np.geomspace(0.25, 1.0, 128)
+    z = 1.0 / a[::-1] - 1.0
+
+    calculator = make_cosmology_calculator(
+        cosmo,
+        backend=backend,
+        k=k,
+        z=z,
+    )
+
+    source_power = camb_power if backend == "camb" else class_power
+
+    for nonlinear in (False, True):
+        expected = source_power(
+            cosmo,
+            k=k,
+            z=z,
+            nonlinear=nonlinear,
+        )
+
+        power = (
+            calculator.get_nonlin_power()
+            if nonlinear
+            else calculator.get_linear_power()
+        )
+
+        np.testing.assert_allclose(
+            power(k, a)[::-1],
+            expected,
+            rtol=1e-12,
+            atol=0.0,
+        )
+
+
+@pytest.mark.parametrize("backend", ["camb", "class"])
+def test_calculator_normalization(
+    cosmologies: dict[str, Any],
+    backend: str,
+) -> None:
+    """Tests that calculator normalization matches the imported power."""
+    cosmo = cosmologies[backend]
+
+    calculator = make_cosmology_calculator(
+        cosmo,
+        backend=backend,
+        k=np.geomspace(1e-3, 5.0, 128),
+        z=np.linspace(0.0, 3.0, 32),
+        nonlinear=False,
+    )
+
+    if backend == "camb":
+        a_s = cosmo.Params.InitPower.As
+        sigma8 = cosmo.get_sigma8_0()
+        omega_m = sum(
+            cosmo.get_Omega(component) for component in ("cdm", "baryon", "nu")
+        )
+    else:
+        a_s = cosmo.get_current_derived_parameters(["A_s"])["A_s"]
+        sigma8 = cosmo.sigma8()
+        omega_m = cosmo.Omega_m()
+
+    np.testing.assert_allclose(calculator["A_s"], a_s, rtol=1e-12)
+    np.testing.assert_allclose(calculator["Omega_m"], omega_m, rtol=1e-5)
+    np.testing.assert_allclose(
+        calculator["sigma8"],
+        calculator.sigma8(),
+        rtol=1e-12,
+    )
+    np.testing.assert_allclose(
+        calculator.sigma8(),
+        sigma8,
+        rtol=5e-4,
+    )
+
+
+@pytest.mark.parametrize("backend", ["camb", "class"])
+def test_halo_model_massive_neutrinos(backend: str) -> None:
+    """Tests that halo model adapters accept standard massive neutrinos."""
+    k = np.geomspace(1e-3, 5.0, 64)
+    z = np.linspace(0.0, 2.0, 16)
+
+    if backend == "camb":
+        params = camb.CAMBparams()
+        params.set_cosmology(
+            H0=70.0,
+            ombh2=0.05 * 0.7**2,
+            omch2=0.25 * 0.7**2,
+            mnu=0.06,
+            num_massive_neutrinos=1,
+        )
+        params.InitPower.set_params(As=2.1e-9, ns=0.96)
+        params.set_matter_power(
+            redshifts=z,
+            kmax=15.0,
+        )
+        params.WantCls = False
+        cosmo = camb.get_results(params)
+
+    else:
+        cosmo = Class()
+        cosmo.set(
+            {
+                "h": 0.7,
+                "Omega_b": 0.05,
+                "Omega_cdm": 0.25,
+                "A_s": 2.1e-9,
+                "n_s": 0.96,
+                "N_ncdm": 1,
+                "m_ncdm": 0.06,
+                "N_ur": 2.0308,
+                "output": "mPk",
+                "P_k_max_1/Mpc": 15.0,
+                "z_max_pk": 2.5,
+            }
+        )
+        cosmo.compute()
+
+    try:
+        spectra = ia_power_spectra(
+            cosmo,
+            "halo_model",
+            backend=backend,
+            k=k,
+            z=z,
+            prescription="full",
+        )
+
+        assert set(spectra) == {
+            "matter_intrinsic",
+            "intrinsic_intrinsic",
+        }
+
+        for power in spectra.values():
+            assert power.shape == (z.size, k.size)
+            assert np.all(np.isfinite(power))
+
+    finally:
+        if backend == "class":
+            cosmo.struct_cleanup()
+            cosmo.empty()

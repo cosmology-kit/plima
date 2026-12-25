@@ -1,4 +1,4 @@
-"""CCL backend helpers for halo model intrinsic alignment power spectra."""
+"""Shared halo model intrinsic alignment power spectra."""
 
 from __future__ import annotations
 
@@ -40,7 +40,7 @@ def halo_model_central_response(
     """Return the signed central intrinsic alignment response.
 
     Args:
-        cosmo: CCL cosmology object.
+        cosmo: CCL cosmology or cosmology calculator.
         a: Scale factor values.
         a_ia: Intrinsic alignment amplitude.
         c1_rho_critical: Positive IA normalization constant.
@@ -159,7 +159,7 @@ def halo_model_power_components(
     integrals are evaluated by CCL.
 
     Args:
-        cosmo: CCL cosmology object.
+        cosmo: CCL cosmology or cosmology calculator.
         k: Comoving wavenumber array in inverse Mpc.
         a: Scale factor array.
         a_ia: Effective central intrinsic alignment amplitude.
@@ -390,7 +390,7 @@ def halo_model_windowed_power_spectra(
     of Fortuna et al. (2021, arXiv:2003.02700).
 
     Args:
-        cosmo: CCL cosmology object.
+        cosmo: CCL cosmology or cosmology calculator.
         k: Comoving wavenumber array in inverse Mpc.
         a: Scale factor array.
         ia_power_spectra: Output from
@@ -529,7 +529,7 @@ def _halo_model_power_spectra(
     inherited from the installed CCL version.
 
     Args:
-        cosmo: CCL cosmology object.
+        cosmo: CCL cosmology or cosmology calculator.
         k: Comoving wavenumber array in inverse Mpc.
         a: Scale factor array.
         a_ia: Effective central intrinsic alignment amplitude.
