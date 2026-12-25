@@ -3,6 +3,11 @@
 ## Unreleased
 
 - Add CAMB and CLASS support for LA and NLA models.
+- Add backend-independent TATT spectra for CCL, CAMB and CLASS.
+- Support linear, nonlinear and one-loop TATT matter power.
+- Add configurable TATT cutoffs and FAST-PT numerical settings.
+- Improve TATT interpolation and numerical convergence.
+- Remove the redundant CCL-specific TATT implementation.
 - Unify intrinsic alignment models and power spectrum interfaces.
 - Simplify backend architecture and remove the spectrum registry.
 - Standardize wavenumber and redshift grids across backends.

@@ -689,3 +689,15 @@ def test_tatt_invalid_spectrum_options(
             z=np.linspace(0.0, 2.0, 16),
             **options,
         )
+
+
+def test_make_tatt_power_spectra_rejects_invalid_redshift() -> None:
+    """Tests that the high level TATT helper rejects invalid redshifts."""
+    cosmo = {"Omega_m": 0.3}
+
+    with pytest.raises(ValueError, match="z"):
+        make_tatt_power_spectra(
+            cosmo,
+            k=np.geomspace(1e-3, 10, 32),
+            z=[-1.0, 0.0, 0.5, 1.0],
+        )

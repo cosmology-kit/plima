@@ -5,6 +5,7 @@ import pyccl as ccl
 import pytest
 from numpy.typing import ArrayLike
 
+from plima.backends import ccl as ccl_backend
 from plima.backends.ccl import make_ccl_alignment_power_spectra
 from plima.models.alignment import alignment_z_amplitude
 from plima.utils.constants import C1, C1_RHO_CRITICAL
@@ -151,3 +152,69 @@ def test_normalization_matches_ccl() -> None:
         rtol=1e-4,
         atol=0.0,
     )
+
+
+class FakeWeakLensingTracer:
+    """Fake CCL weak lensing tracer."""
+
+    def __init__(
+        self,
+        cosmo,
+        *,
+        dndz,
+        has_shear,
+        ia_bias,
+        use_A_ia,
+    ) -> None:
+        """Stores weak lensing tracer inputs."""
+        self.cosmo = cosmo
+        self.dndz = dndz
+        self.has_shear = has_shear
+        self.ia_bias = ia_bias
+        self.use_A_ia = use_A_ia
+
+
+def test_make_ccl_ia_only_wl_tracer_uses_unity_ia_bias(monkeypatch) -> None:
+    """Tests that the IA only weak lensing tracer uses unity IA bias."""
+    monkeypatch.setattr(
+        ccl_backend.ccl,
+        "WeakLensingTracer",
+        FakeWeakLensingTracer,
+    )
+
+    cosmo = {"Omega_m": 0.3}
+    z = np.array([0.1, 0.5, 1.0])
+    nz = np.array([0.2, 0.5, 0.3])
+
+    tracer = ccl_backend.make_ccl_ia_only_wl_tracer(cosmo, z, nz)
+
+    assert isinstance(tracer, FakeWeakLensingTracer)
+    assert tracer.cosmo is cosmo
+    assert tracer.has_shear is False
+    assert tracer.use_A_ia is False
+
+    dndz_z, dndz_nz = tracer.dndz
+    ia_z, ia_bias = tracer.ia_bias
+
+    np.testing.assert_allclose(dndz_z, z)
+    np.testing.assert_allclose(dndz_nz, nz)
+    np.testing.assert_allclose(ia_z, z)
+    np.testing.assert_allclose(ia_bias, np.ones_like(z))
+
+
+def test_make_ccl_ia_only_wl_tracer_rejects_mismatched_shapes(
+    monkeypatch,
+) -> None:
+    """Tests that the IA only weak lensing tracer rejects shape mismatch."""
+    monkeypatch.setattr(
+        ccl_backend.ccl,
+        "WeakLensingTracer",
+        FakeWeakLensingTracer,
+    )
+
+    cosmo = {"Omega_m": 0.3}
+    z = np.array([0.1, 0.5, 1.0])
+    nz = np.array([0.2, 0.5])
+
+    with pytest.raises(ValueError, match="nz must have the same shape as z"):
+        ccl_backend.make_ccl_ia_only_wl_tracer(cosmo, z, nz)

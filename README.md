@@ -16,7 +16,7 @@ with support for CCL, CAMB and CLASS.
 |---|---|---|---|
 | LA and variants | Yes | Yes | Yes |
 | NLA and variants | Yes | Yes | Yes |
-| TATT | Yes | | |
+| TATT | Yes | Yes | Yes |
 | Halo model IA | Yes | | |
 
 ## Installation
