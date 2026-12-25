@@ -6,7 +6,7 @@ import numpy as np
 import pyccl as ccl
 import pytest
 
-from plima import ia_power_spectra
+from plima import ia_pk
 
 pytestmark = pytest.mark.slow
 
@@ -25,7 +25,7 @@ def cosmo() -> ccl.Cosmology:
 
 
 @pytest.mark.parametrize("prescription", ["full", "windowed"])
-def test_halo_model_convergence(
+def test_halo_convergence(
     cosmo: ccl.Cosmology,
     prescription: str,
 ) -> None:
@@ -51,9 +51,9 @@ def test_halo_model_convergence(
 
         start = perf_counter()
 
-        spectra = ia_power_spectra(
+        spectra = ia_pk(
             cosmo,
-            "halo_model",
+            "halo",
             k=k,
             z=z,
             prescription=prescription,

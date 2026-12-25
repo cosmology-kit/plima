@@ -18,18 +18,18 @@ def test_registered_models() -> None:
         "nla",
         "la_z",
         "nla_z",
-        "la_z_powerlaw",
-        "nla_z_powerlaw",
+        "la_z_powlaw",
+        "nla_z_powlaw",
         "la_m",
         "nla_m",
-        "la_lf",
-        "nla_lf",
+        "la_lumfunc",
+        "nla_lumfunc",
         "la_lum",
         "nla_lum",
         "ta",
         "tt",
         "tatt",
-        "halo_model",
+        "halo",
     }
 
 

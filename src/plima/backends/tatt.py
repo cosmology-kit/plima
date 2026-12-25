@@ -10,7 +10,7 @@ from numpy.typing import ArrayLike
 from scipy.interpolate import CubicSpline
 
 from plima.backends import BACKENDS
-from plima.models.tatt import tatt_normalized_coefficients
+from plima.models.tatt import tatt_coeffs
 from plima.utils.types import FloatArray
 from plima.utils.validators import (
     as_finite_float_array,
@@ -21,10 +21,10 @@ from plima.utils.validators import (
 
 __all__ = [
     "tatt_templates",
-    "make_tatt_power_spectra",
+    "make_tatt_pk",
     "tatt_grid",
     "interpolate_tatt_templates",
-    "tatt_power_spectra",
+    "tatt_pk",
 ]
 
 
@@ -143,7 +143,7 @@ def tatt_templates(
     return templates
 
 
-def tatt_power_spectra(
+def tatt_pk(
     matter_power: ArrayLike,
     growth_factor: ArrayLike,
     templates: dict[str, FloatArray],
@@ -309,7 +309,7 @@ def interpolate_tatt_templates(
     }
 
 
-def make_tatt_power_spectra(
+def make_tatt_pk(
     cosmo: Any,
     *,
     k: ArrayLike,
@@ -417,7 +417,7 @@ def make_tatt_power_spectra(
         correction = templates.pop("matter_1loop")
         matter_power = matter_power + growth[:, None] ** 4 * correction
 
-    coefficients = tatt_normalized_coefficients(
+    coefficients = tatt_coeffs(
         z,
         growth_factor=growth,
         omega_m=omega_m,
@@ -425,7 +425,7 @@ def make_tatt_power_spectra(
         **kwargs,
     )
 
-    spectra = tatt_power_spectra(
+    spectra = tatt_pk(
         matter_power,
         growth,
         templates,

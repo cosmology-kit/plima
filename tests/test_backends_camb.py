@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 from camb.results import CAMBdata
 
-from plima import ia_power_spectra
+from plima import ia_pk
 from plima.backends.camb import matter_inputs
 from plima.utils.constants import C1_RHO_CRITICAL
 
@@ -43,7 +43,7 @@ def test_alignment_spectra(cosmo: CAMBdata, model: str, sign: float) -> None:
     z = np.linspace(0.0, 2.0, 8)
     amplitude = sign * np.linspace(1.0, 2.0, z.size)
 
-    spectra = ia_power_spectra(
+    spectra = ia_pk(
         cosmo,
         model,
         backend="camb",
@@ -118,7 +118,7 @@ def test_growth_without_zero_redshift(cosmo: CAMBdata) -> None:
 def test_invalid_growth_k(cosmo: CAMBdata, growth_k: float) -> None:
     """Tests that invalid growth reference wavenumbers are rejected."""
     with pytest.raises(ValueError, match="growth_k"):
-        ia_power_spectra(
+        ia_pk(
             cosmo,
             "nla",
             backend="camb",
@@ -142,7 +142,7 @@ def test_outside_power_range(
 ) -> None:
     """Tests that requests outside the CAMB power range are rejected."""
     with pytest.raises(ValueError, match="CAMB matter power range"):
-        ia_power_spectra(cosmo, "la", backend="camb", k=k, z=z, a_ia=1.0)
+        ia_pk(cosmo, "la", backend="camb", k=k, z=z, a_ia=1.0)
 
 
 @pytest.mark.parametrize("nk", [1, 8])
@@ -155,7 +155,7 @@ def test_singleton_grids(
     k = np.geomspace(0.01, 1.0, nk)
     z = np.linspace(0.5, 2.0, nz)
 
-    spectra = ia_power_spectra(
+    spectra = ia_pk(
         cosmo,
         model,
         backend="camb",

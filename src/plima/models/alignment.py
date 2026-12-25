@@ -7,6 +7,7 @@ while nonlinear alignment uses nonlinear matter power.
 
 from __future__ import annotations
 
+from inspect import signature
 from typing import Any
 
 import numpy as np
@@ -24,39 +25,44 @@ from plima.utils.constants import (
     DEFAULT_PIVOT_HALO_MASS,
     DEFAULT_PIVOT_REDSHIFT,
 )
-from plima.utils.converters import redshift_to_scale_factor
+from plima.utils.converters import (
+    redshift_to_scale_factor,
+    resolve_z,
+)
 from plima.utils.validators import (
     as_finite_float_array,
     validate_finite,
-    validate_fraction,
+    validate_frac,
     validate_greater_than,
     validate_positive,
 )
 
 __all__ = [
-    "ia_amplitude",
-    "alignment_amplitude",
-    "alignment_mass_amplitude",
-    "alignment_lum_amplitude",
-    "alignment_z_amplitude",
-    "alignment_z_powerlaw_amplitude",
-    "red_fraction_from_lumfunc",
-    "alignment_lf_amplitude",
-    "alignment_response",
+    "ia_amp",
+    "ia_const_amp",
+    "ia_mass_amp",
+    "ia_lum_amp",
+    "ia_z_amp",
+    "ia_z_powlaw_amp",
+    "red_frac_from_lumfunc",
+    "ia_lumfunc_amp",
+    "ia_response",
 ]
 
 
 @register_ia_model("la", family="la")
 @register_ia_model("nla", family="nla")
-def alignment_amplitude(
-    z: ArrayLike,
+def ia_const_amp(
+    z: ArrayLike | None = None,
     *,
+    a: ArrayLike | None = None,
     a_ia: float,
 ) -> NDArray[np.float64]:
     """Return a constant IA amplitude on a redshift grid.
 
     Args:
         z: Redshift values where the amplitude should be evaluated.
+        a: Scale factor values supplied instead of z.
         a_ia: Constant intrinsic alignment amplitude.
 
     Returns:
@@ -65,16 +71,17 @@ def alignment_amplitude(
     Raises:
         ValueError: If any redshift value is not finite.
     """
-    z = as_finite_float_array(z, name="z")
+    z = resolve_z(z, a=a)
 
     return np.full_like(z, float(a_ia), dtype=np.float64)
 
 
 @register_ia_model("la_z", family="la")
 @register_ia_model("nla_z", family="nla")
-def alignment_z_amplitude(
-    z: ArrayLike,
+def ia_z_amp(
+    z: ArrayLike | None = None,
     *,
+    a: ArrayLike | None = None,
     a_ia: float,
     b_ia: float,
     pivot_redshift: float = DEFAULT_PIVOT_REDSHIFT,
@@ -85,6 +92,7 @@ def alignment_z_amplitude(
         z: Redshift values where the amplitude should be evaluated. Values
             may be negative for future scale factors, but must be greater
             than ``-1``.
+        a: Scale factor values supplied instead of z.
         a_ia: Intrinsic alignment amplitude at the pivot redshift.
         b_ia: Linear scale factor dependence of the IA amplitude.
         pivot_redshift: Pivot redshift used to define the redshift dependence.
@@ -97,8 +105,7 @@ def alignment_z_amplitude(
         ValueError: If any redshift value is less than or equal to ``-1``.
         ValueError: If ``pivot_redshift`` is less than or equal to ``-1``.
     """
-    z = as_finite_float_array(z, name="z")
-    validate_greater_than(z, threshold=-1.0, name="z")
+    z = resolve_z(z, a=a)
     validate_greater_than(
         pivot_redshift,
         threshold=-1.0,
@@ -111,11 +118,12 @@ def alignment_z_amplitude(
     return a_ia + b_ia * (scale_factor / pivot_scale_factor - 1.0)
 
 
-@register_ia_model("la_z_powerlaw", family="la")
-@register_ia_model("nla_z_powerlaw", family="nla")
-def alignment_z_powerlaw_amplitude(
-    z: ArrayLike,
+@register_ia_model("la_z_powlaw", family="la")
+@register_ia_model("nla_z_powlaw", family="nla")
+def ia_z_powlaw_amp(
+    z: ArrayLike | None = None,
     *,
+    a: ArrayLike | None = None,
     a_ia: float,
     eta: float = 0.0,
     pivot_redshift: float = DEFAULT_PIVOT_REDSHIFT,
@@ -127,6 +135,7 @@ def alignment_z_powerlaw_amplitude(
 
     Args:
         z: Redshift values greater than minus one.
+        a: Scale factor values supplied instead of z.
         a_ia: Intrinsic alignment amplitude at the pivot redshift.
         eta: Power law exponent of the redshift dependence.
         pivot_redshift: Redshift used to normalize the power law.
@@ -138,9 +147,8 @@ def alignment_z_powerlaw_amplitude(
         ValueError: If inputs are nonfinite or redshifts are not
             greater than minus one.
     """
-    z = as_finite_float_array(z, name="z")
+    z = resolve_z(z, a=a)
 
-    validate_greater_than(z, threshold=-1.0, name="z")
     validate_greater_than(
         pivot_redshift, threshold=-1.0, name="pivot_redshift"
     )
@@ -152,9 +160,10 @@ def alignment_z_powerlaw_amplitude(
 
 @register_ia_model("la_lum", family="la")
 @register_ia_model("nla_lum", family="nla")
-def alignment_lum_amplitude(
-    z: ArrayLike,
+def ia_lum_amp(
+    z: ArrayLike | None = None,
     *,
+    a: ArrayLike | None = None,
     a_ia: float,
     luminosity_ratio: ArrayLike,
     beta: float = 0.0,
@@ -168,6 +177,7 @@ def alignment_lum_amplitude(
 
     Args:
         z: Redshift values greater than minus one.
+        a: Scale factor values supplied instead of z.
         a_ia: IA amplitude at the reference luminosity and redshift.
         luminosity_ratio: Luminosity relative to a reference luminosity.
             Must be positive and broadcastable with ``z``.
@@ -188,8 +198,9 @@ def alignment_lum_amplitude(
     validate_positive(luminosity_ratio, name="luminosity_ratio")
     validate_finite(beta, name="beta")
 
-    amplitude = alignment_z_powerlaw_amplitude(
+    amplitude = ia_z_powlaw_amp(
         z,
+        a=a,
         a_ia=a_ia,
         eta=eta,
         pivot_redshift=pivot_redshift,
@@ -200,10 +211,10 @@ def alignment_lum_amplitude(
 
 @register_ia_model("la_m", family="la")
 @register_ia_model("nla_m", family="nla")
-def alignment_mass_amplitude(
+def ia_mass_amp(
     *,
     a_ia: float,
-    red_fraction: ArrayLike,
+    red_frac: ArrayLike,
     halo_mass: ArrayLike,
     beta: float,
     pivot_halo_mass: float = DEFAULT_PIVOT_HALO_MASS,
@@ -212,7 +223,7 @@ def alignment_mass_amplitude(
 
     Args:
         a_ia: Overall intrinsic alignment amplitude.
-        red_fraction: Red galaxy fraction for each sample, bin, or object.
+        red_frac: Red galaxy fraction for each sample, bin, or object.
         halo_mass: Halo mass values.
         beta: Power law dependence of the IA amplitude on halo mass.
         pivot_halo_mass: Pivot halo mass used to normalize the mass scaling.
@@ -222,22 +233,22 @@ def alignment_mass_amplitude(
         IA amplitude weighted by red fraction and halo mass.
 
     Raises:
-        ValueError: If ``red_fraction`` is outside the interval from zero to one.
+        ValueError: If ``red_frac`` is outside the interval from zero to one.
         ValueError: If any halo mass value is not positive.
         ValueError: If ``pivot_halo_mass`` is not positive.
     """
     validate_positive(pivot_halo_mass, name="pivot_halo_mass")
 
-    red_fraction = as_finite_float_array(red_fraction, name="red_fraction")
+    red_frac = as_finite_float_array(red_frac, name="red_frac")
     halo_mass = as_finite_float_array(halo_mass, name="halo_mass")
 
-    validate_fraction(red_fraction, name="red_fraction")
+    validate_frac(red_frac, name="red_frac")
     validate_positive(halo_mass, name="halo_mass")
 
-    return a_ia * red_fraction * (halo_mass / pivot_halo_mass) ** beta
+    return a_ia * red_frac * (halo_mass / pivot_halo_mass) ** beta
 
 
-def alignment_response(
+def ia_response(
     growth_factor: ArrayLike,
     omega_m: float,
     *,
@@ -274,9 +285,10 @@ def alignment_response(
     return -amplitude * prefactor
 
 
-def red_fraction_from_lumfunc(
-    z: ArrayLike,
+def red_frac_from_lumfunc(
+    z: ArrayLike | None = None,
     *,
+    a: ArrayLike | None = None,
     red_lf: Any,
     all_lf: Any,
     m_bright: float,
@@ -287,6 +299,7 @@ def red_fraction_from_lumfunc(
 
     Args:
         z: Redshift values where the red fraction should be evaluated.
+        a: Scale factor values supplied instead of z.
         red_lf: LFKit luminosity function for the red galaxy population.
         all_lf: LFKit luminosity function or callable for the full galaxy
             population.
@@ -303,8 +316,7 @@ def red_fraction_from_lumfunc(
         ValueError: If ``n_m`` is less than two.
         ValueError: If LFKit returns values outside the interval from zero to one.
     """
-    z = as_finite_float_array(z, name="z")
-    validate_greater_than(z, threshold=-1.0, name="z")
+    z = resolve_z(z, a=a)
     validate_greater_than(m_faint, threshold=m_bright, name="m_faint")
     validate_greater_than(n_m, threshold=1, name="n_m")
 
@@ -319,19 +331,20 @@ def red_fraction_from_lumfunc(
             n_m=int(n_m),
         )
 
-    validate_fraction(fraction, name="red_fraction")
+    validate_frac(fraction, name="red_frac")
 
     return fraction
 
 
-@register_ia_model("la_lf", family="la")
-@register_ia_model("nla_lf", family="nla")
-def alignment_lf_amplitude(
-    z: ArrayLike,
-    luminosity_weighted_average: ArrayLike,
+@register_ia_model("la_lumfunc", family="la")
+@register_ia_model("nla_lumfunc", family="nla")
+def ia_lumfunc_amp(
+    z: ArrayLike | None = None,
     *,
+    a: ArrayLike | None = None,
+    luminosity_weighted_average: ArrayLike,
     a_ia: float,
-    red_fraction: ArrayLike | float = 1.0,
+    red_frac: ArrayLike | float = 1.0,
     eta_low_z: float = 0.0,
     eta_high_z: float = 0.0,
     low_z_pivot: float = DEFAULT_LOW_Z_PIVOT_REDSHIFT,
@@ -343,10 +356,11 @@ def alignment_lf_amplitude(
         z: Redshift values where the amplitude should be evaluated. Values
             may be negative for future scale factors, but must be greater
             than ``-1``.
+        a: Scale factor values supplied instead of z.
         luminosity_weighted_average: Luminosity dependent IA weight, usually
             computed from a luminosity function or galaxy sample.
         a_ia: Overall intrinsic alignment amplitude.
-        red_fraction: Red galaxy fraction multiplying the IA amplitude.
+        red_frac: Red galaxy fraction multiplying the IA amplitude.
         eta_low_z: Power law redshift evolution applied at all redshifts.
         eta_high_z: Additional high redshift power law evolution.
         low_z_pivot: Pivot redshift for the low redshift evolution term. This
@@ -360,19 +374,18 @@ def alignment_lf_amplitude(
     Raises:
         ValueError: If any redshift value is less than or equal to ``-1``.
         ValueError: If either redshift pivot is less than or equal to ``-1``.
-        ValueError: If ``red_fraction`` is outside the interval from zero to one.
+        ValueError: If ``red_frac`` is outside the interval from zero to one.
     """
-    z = as_finite_float_array(z, name="z")
+    z = resolve_z(z, a=a)
     luminosity_weighted_average = as_finite_float_array(
         luminosity_weighted_average,
         name="luminosity_weighted_average",
     )
-    red_fraction = as_finite_float_array(red_fraction, name="red_fraction")
+    red_frac = as_finite_float_array(red_frac, name="red_frac")
 
-    validate_greater_than(z, threshold=-1.0, name="z")
     validate_greater_than(low_z_pivot, threshold=-1.0, name="low_z_pivot")
     validate_greater_than(high_z_pivot, threshold=-1.0, name="high_z_pivot")
-    validate_fraction(red_fraction, name="red_fraction")
+    validate_frac(red_frac, name="red_frac")
 
     redshift_amplitude = a_ia * np.ones_like(z, dtype=np.float64)
     redshift_amplitude *= ((1.0 + z) / (1.0 + low_z_pivot)) ** eta_low_z
@@ -382,10 +395,10 @@ def alignment_lf_amplitude(
         1.0,
     )
 
-    return redshift_amplitude * red_fraction * luminosity_weighted_average
+    return redshift_amplitude * red_frac * luminosity_weighted_average
 
 
-def ia_amplitude(
+def ia_amp(
     model: str,
     **kwargs: Any,
 ) -> NDArray[np.float64]:
@@ -407,6 +420,12 @@ def ia_amplitude(
 
     if get_model_family(model) not in ("la", "nla"):
         raise ValueError(f"Model {model!r} requires explicit power spectra.")
+
+    if "z" in signature(function).parameters:
+        kwargs["z"] = resolve_z(
+            kwargs.pop("z", None),
+            a=kwargs.pop("a", None),
+        )
 
     amplitude = function(**kwargs)
 

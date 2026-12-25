@@ -10,19 +10,19 @@ import pytest
 from plima import register_ia_model
 from plima.models import model_registry
 from plima.models.tatt import (
-    ta_amplitudes,
-    tatt_amplitudes,
-    tatt_normalized_coefficients,
-    tt_amplitudes,
+    ta_amps,
+    tatt_amps,
+    tatt_coeffs,
+    tt_amps,
 )
 from plima.utils.constants import C1_RHO_CRITICAL, DEFAULT_PIVOT_REDSHIFT
 
 
-def test_tatt_amplitudes_defaults() -> None:
+def test_tatt_amps_defaults() -> None:
     """Tests that TATT amplitudes use the expected defaults."""
     z = np.array([0.0, DEFAULT_PIVOT_REDSHIFT, 1.0])
 
-    amplitudes = tatt_amplitudes(z)
+    amplitudes = tatt_amps(z)
 
     assert set(amplitudes) == {"a1", "a2", "a1delta"}
     np.testing.assert_allclose(amplitudes["a1"], np.ones_like(z))
@@ -34,12 +34,12 @@ def test_tatt_amplitudes_defaults() -> None:
         assert value.shape == z.shape
 
 
-def test_tatt_amplitudes_applies_redshift_evolution() -> None:
+def test_tatt_amps_applies_redshift_evolution() -> None:
     """Tests that TATT amplitudes apply redshift evolution."""
     z = np.array([0.0, 0.5, 1.0])
     z_pivot = 0.5
 
-    amplitudes = tatt_amplitudes(
+    amplitudes = tatt_amps(
         z,
         a1=2.0,
         a2=3.0,
@@ -65,13 +65,13 @@ def test_tatt_amplitudes_applies_redshift_evolution() -> None:
         ([0.0, -2.0], "z must contain only values greater than -1.0."),
     ],
 )
-def test_tatt_amplitudes_rejects_invalid_redshift(
+def test_tatt_amps_rejects_invalid_redshift(
     bad_z,
     match: str,
 ) -> None:
     """Tests that TATT amplitudes reject invalid redshift values."""
     with pytest.raises(ValueError, match=match):
-        tatt_amplitudes(bad_z)
+        tatt_amps(bad_z)
 
 
 @pytest.mark.parametrize(
@@ -91,23 +91,23 @@ def test_tatt_amplitudes_rejects_invalid_redshift(
         ),
     ],
 )
-def test_tatt_amplitudes_rejects_invalid_parameters(
+def test_tatt_amps_rejects_invalid_parameters(
     keyword: str,
     value: float,
     match: str,
 ) -> None:
     """Tests that TATT amplitudes reject invalid parameters."""
     with pytest.raises(ValueError, match=match):
-        tatt_amplitudes(np.array([0.0, 0.5]), **{keyword: value})
+        tatt_amps(np.array([0.0, 0.5]), **{keyword: value})
 
 
-def test_tatt_normalized_coefficients_defaults() -> None:
+def test_tatt_coeffs_defaults() -> None:
     """Tests that normalized TATT coefficients use the expected defaults."""
     z = np.array([0.0, 0.5, 1.0])
     growth_factor = np.array([1.0, 0.8, 0.6])
     omega_m = 0.3
 
-    coefficients = tatt_normalized_coefficients(
+    coefficients = tatt_coeffs(
         z,
         growth_factor=growth_factor,
         omega_m=omega_m,
@@ -125,7 +125,7 @@ def test_tatt_normalized_coefficients_defaults() -> None:
         assert value.shape == z.shape
 
 
-def test_tatt_normalized_coefficients_applies_amplitudes() -> None:
+def test_tatt_coeffs_applies_amplitudes() -> None:
     """Tests that normalized TATT coefficients apply TATT amplitudes."""
     z = np.array([0.0, 0.5, 1.0])
     growth_factor = np.array([1.0, 0.8, 0.5])
@@ -133,7 +133,7 @@ def test_tatt_normalized_coefficients_applies_amplitudes() -> None:
     c1_rho_critical = 0.02
     z_pivot = 0.5
 
-    coefficients = tatt_normalized_coefficients(
+    coefficients = tatt_coeffs(
         z,
         growth_factor=growth_factor,
         omega_m=omega_m,
@@ -161,7 +161,7 @@ def test_tatt_normalized_coefficients_applies_amplitudes() -> None:
     np.testing.assert_allclose(coefficients["cdelta"], expected_cdelta)
 
 
-def test_tatt_normalized_coefficients_supports_omega_m_squared_c2() -> None:
+def test_tatt_coeffs_supports_omega_m_squared_c2() -> None:
     """Tests that normalized TATT coefficients support the squared c2 convention."""
     z = np.array([0.0, 0.5])
     growth_factor = np.array([1.0, 0.5])
@@ -169,7 +169,7 @@ def test_tatt_normalized_coefficients_supports_omega_m_squared_c2() -> None:
     omega_m_fid = 0.3
     c1_rho_critical = 0.02
 
-    coefficients = tatt_normalized_coefficients(
+    coefficients = tatt_coeffs(
         z,
         growth_factor=growth_factor,
         omega_m=omega_m,
@@ -191,9 +191,7 @@ def test_tatt_normalized_coefficients_supports_omega_m_squared_c2() -> None:
     np.testing.assert_allclose(coefficients["c2"], expected_c2)
 
 
-def test_tatt_normalized_coefficients_rejects_growth_factor_shape_mismatch() -> (
-    None
-):
+def test_tatt_coeffs_rejects_growth_factor_shape_mismatch() -> None:
     """Tests that normalized TATT coefficients reject growth factor shape mismatch."""
     z = np.array([0.0, 0.5])
     growth_factor = np.array([1.0, 0.8, 0.6])
@@ -202,7 +200,7 @@ def test_tatt_normalized_coefficients_rejects_growth_factor_shape_mismatch() -> 
         ValueError,
         match="growth_factor must have the same shape as z.",
     ):
-        tatt_normalized_coefficients(
+        tatt_coeffs(
             z,
             growth_factor=growth_factor,
             omega_m=0.3,
@@ -217,13 +215,13 @@ def test_tatt_normalized_coefficients_rejects_growth_factor_shape_mismatch() -> 
         ([1.0, -0.1], "growth_factor must contain only positive values."),
     ],
 )
-def test_tatt_normalized_coefficients_rejects_invalid_growth_factor(
+def test_tatt_coeffs_rejects_invalid_growth_factor(
     growth_factor,
     match: str,
 ) -> None:
     """Tests that normalized TATT coefficients reject invalid growth factors."""
     with pytest.raises(ValueError, match=match):
-        tatt_normalized_coefficients(
+        tatt_coeffs(
             np.array([0.0, 0.5]),
             growth_factor=growth_factor,
             omega_m=0.3,
@@ -255,13 +253,13 @@ def test_tatt_normalized_coefficients_rejects_invalid_growth_factor(
         ),
     ],
 )
-def test_tatt_normalized_coefficients_rejects_invalid_normalization_parameters(
+def test_tatt_coeffs_rejects_invalid_normalization_parameters(
     kwargs: dict[str, float],
     match: str,
 ) -> None:
     """Tests that normalized TATT coefficients reject invalid normalizations."""
     with pytest.raises(ValueError, match=match):
-        tatt_normalized_coefficients(
+        tatt_coeffs(
             np.array([0.0, 0.5]),
             growth_factor=np.array([1.0, 0.8]),
             **kwargs,
@@ -297,9 +295,9 @@ def test_tatt_normalization_matches_ccl(
         "eta1delta": 1.2,
     }
 
-    amplitudes = tatt_amplitudes(z, **params)
+    amplitudes = tatt_amps(z, **params)
 
-    actual = tatt_normalized_coefficients(
+    actual = tatt_coeffs(
         z,
         growth_factor=growth,
         omega_m=cosmo["Omega_m"],
@@ -329,7 +327,7 @@ def test_tatt_normalization_matches_ccl(
         )
 
 
-def test_ta_amplitudes() -> None:
+def test_ta_amps() -> None:
     """Tests that TA is the tidal alignment limit of TATT."""
     z = np.linspace(0.0, 3.0, 32)
 
@@ -340,19 +338,19 @@ def test_ta_amplitudes() -> None:
         "eta1delta": -0.4,
     }
 
-    actual = ta_amplitudes(z, **options)
-    expected = tatt_amplitudes(z, a2=0.0, **options)
+    actual = ta_amps(z, **options)
+    expected = tatt_amps(z, a2=0.0, **options)
 
     for name in expected:
         np.testing.assert_array_equal(actual[name], expected[name])
 
 
-def test_tt_amplitudes() -> None:
+def test_tt_amps() -> None:
     """Tests that TT is the tidal torquing limit of TATT."""
     z = np.linspace(0.0, 3.0, 32)
 
-    actual = tt_amplitudes(z, a2=0.8, eta2=-0.4)
-    expected = tatt_amplitudes(
+    actual = tt_amps(z, a2=0.8, eta2=-0.4)
+    expected = tatt_amps(
         z,
         a1=0.0,
         a2=0.8,
@@ -383,7 +381,7 @@ def test_restricted_tatt_parameters(
     z = np.linspace(0.0, 3.0, 32)
 
     with pytest.raises(TypeError):
-        tatt_normalized_coefficients(
+        tatt_coeffs(
             z,
             growth_factor=np.ones_like(z),
             omega_m=0.3,
@@ -402,7 +400,7 @@ def test_registered_custom_tatt_model(
         model_registry.MODEL_REGISTRY.copy(),
     )
 
-    register_ia_model("custom_tatt", family="tatt")(tatt_amplitudes)
+    register_ia_model("custom_tatt", family="tatt")(tatt_amps)
 
     z = np.linspace(0.0, 2.0, 16)
     options = {
@@ -413,8 +411,8 @@ def test_registered_custom_tatt_model(
         "a1delta": 0.3,
     }
 
-    actual = tatt_normalized_coefficients(z, model="custom_tatt", **options)
-    expected = tatt_normalized_coefficients(z, model="tatt", **options)
+    actual = tatt_coeffs(z, model="custom_tatt", **options)
+    expected = tatt_coeffs(z, model="tatt", **options)
 
     assert actual.keys() == expected.keys()
 

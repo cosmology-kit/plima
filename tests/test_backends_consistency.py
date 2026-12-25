@@ -9,10 +9,10 @@ import pyccl as ccl
 import pytest
 from classy import Class
 
-from plima import ia_power_spectra
-from plima.backends.camb import matter_power_grid as camb_power
+from plima import ia_pk
+from plima.backends.camb import matter_pk_grid as camb_power
 from plima.backends.ccl import make_cosmology_calculator
-from plima.backends.classy import matter_power_grid as class_power
+from plima.backends.classy import matter_pk_grid as class_power
 
 
 @pytest.fixture(scope="module")
@@ -91,7 +91,7 @@ def cosmologies() -> Iterator[dict[str, Any]]:
 
 @pytest.mark.parametrize("backend", ["camb", "class"])
 @pytest.mark.parametrize("family", ["la", "nla"])
-@pytest.mark.parametrize("suffix", ["", "_z", "_m", "_lf"])
+@pytest.mark.parametrize("suffix", ["", "_z", "_m", "_lumfunc"])
 def test_backend_consistency(
     cosmologies: dict[str, Any],
     backend: str,
@@ -114,20 +114,20 @@ def test_backend_consistency(
 
     elif suffix == "_m":
         parameters.update(
-            red_fraction=np.linspace(0.2, 0.8, z.size),
+            red_frac=np.linspace(0.2, 0.8, z.size),
             halo_mass=np.geomspace(1e12, 1e14, z.size),
             beta=0.5,
         )
 
-    elif suffix == "_lf":
+    elif suffix == "_lumfunc":
         parameters.update(
             luminosity_weighted_average=np.linspace(0.5, 1.5, z.size),
-            red_fraction=np.linspace(0.2, 0.8, z.size),
+            red_frac=np.linspace(0.2, 0.8, z.size),
             eta_low_z=0.5,
             eta_high_z=0.5,
         )
 
-    reference = ia_power_spectra(
+    reference = ia_pk(
         cosmologies["ccl"],
         model,
         k=k,
@@ -135,7 +135,7 @@ def test_backend_consistency(
         **parameters,
     )
 
-    actual = ia_power_spectra(
+    actual = ia_pk(
         cosmologies[backend],
         model,
         backend=backend,
@@ -208,13 +208,13 @@ def test_tatt_backend_consistency(
         "return_ia_bb": True,
     }
 
-    reference = ia_power_spectra(
+    reference = ia_pk(
         cosmologies["ccl"],
         "tatt",
         **options,
     )
 
-    actual = ia_power_spectra(
+    actual = ia_pk(
         cosmologies[backend],
         "tatt",
         backend=backend,
@@ -274,7 +274,7 @@ def test_tatt_alignment_limit(
 
     cosmo = cosmologies[backend]
 
-    tatt = ia_power_spectra(
+    tatt = ia_pk(
         cosmo,
         "tatt",
         backend=backend,
@@ -288,7 +288,7 @@ def test_tatt_alignment_limit(
         return_ia_bb=True,
     )
 
-    alignment = ia_power_spectra(
+    alignment = ia_pk(
         cosmo,
         "nla" if nonlinear else "la",
         backend=backend,
@@ -358,14 +358,14 @@ def test_restricted_tatt_spectra(
             "a1delta": 0.0,
         }
 
-    actual = ia_power_spectra(
+    actual = ia_pk(
         cosmologies[backend],
         model,
         **options,
         **params,
     )
 
-    expected = ia_power_spectra(
+    expected = ia_pk(
         cosmologies[backend],
         "tatt",
         **options,
@@ -394,7 +394,7 @@ def test_restricted_tatt_spectra(
         ("windowed", True),
     ],
 )
-def test_halo_model_backend_consistency(
+def test_halo_backend_consistency(
     cosmologies: dict[str, Any],
     backend: str,
     prescription: str,
@@ -410,17 +410,17 @@ def test_halo_model_backend_consistency(
         "use_linear_2h": use_linear_2h,
     }
 
-    reference = ia_power_spectra(
+    reference = ia_pk(
         cosmologies["ccl"],
-        "halo_model",
+        "halo",
         k=k,
         z=z,
         **options,
     )
 
-    actual = ia_power_spectra(
+    actual = ia_pk(
         cosmologies[backend],
-        "halo_model",
+        "halo",
         backend=backend,
         k=k,
         z=z,
@@ -529,7 +529,7 @@ def test_calculator_normalization(
 
 
 @pytest.mark.parametrize("backend", ["camb", "class"])
-def test_halo_model_massive_neutrinos(backend: str) -> None:
+def test_halo_massive_neutrinos(backend: str) -> None:
     """Tests that halo model adapters accept standard massive neutrinos."""
     k = np.geomspace(1e-3, 5.0, 64)
     z = np.linspace(0.0, 2.0, 16)
@@ -571,9 +571,9 @@ def test_halo_model_massive_neutrinos(backend: str) -> None:
         cosmo.compute()
 
     try:
-        spectra = ia_power_spectra(
+        spectra = ia_pk(
             cosmo,
-            "halo_model",
+            "halo",
             backend=backend,
             k=k,
             z=z,

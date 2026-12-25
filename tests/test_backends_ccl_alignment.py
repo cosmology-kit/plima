@@ -5,10 +5,10 @@ import pyccl as ccl
 import pytest
 from numpy.typing import ArrayLike
 
-from plima import ia_power_spectra
+from plima import ia_pk
 from plima.backends import ccl as ccl_backend
-from plima.backends.ccl import make_ccl_ia_only_wl_tracer
-from plima.models.alignment import alignment_z_amplitude
+from plima.backends.ccl import make_ccl_ia_tracer
+from plima.models.alignment import ia_z_amp
 from plima.utils.constants import C1, C1_RHO_CRITICAL
 
 
@@ -31,7 +31,7 @@ def test_alignment_spectra(
     k = np.geomspace(1e-3, 10, 256)
     a = 0.7
 
-    spectra = ia_power_spectra(
+    spectra = ia_pk(
         cosmo,
         "nla" if nonlinear else "la",
         k=k,
@@ -82,7 +82,7 @@ def test_alignment_spectra(
 def test_invalid_redshift(cosmo: ccl.Cosmology, z: ArrayLike) -> None:
     """Tests that alignment spectra reject invalid redshift grids."""
     with pytest.raises(ValueError):
-        ia_power_spectra(
+        ia_pk(
             cosmo,
             "nla",
             k=np.geomspace(1e-3, 10, 32),
@@ -95,7 +95,7 @@ def test_invalid_redshift(cosmo: ccl.Cosmology, z: ArrayLike) -> None:
 def test_invalid_amplitude(cosmo: ccl.Cosmology, amplitude: ArrayLike) -> None:
     """Tests that alignment spectra reject invalid amplitudes."""
     with pytest.raises(ValueError):
-        ia_power_spectra(
+        ia_pk(
             cosmo,
             "nla",
             k=np.geomspace(1e-3, 10, 32),
@@ -110,9 +110,9 @@ def test_nla_matches_native_ccl(cosmo: ccl.Cosmology, b_ia: float) -> None:
     z = np.linspace(0, 3, 300)
     ell = np.geomspace(20, 2000, 30)
     nz = z**2 * np.exp(-(((z - 0.5) / 0.2) ** 2))
-    amplitude = alignment_z_amplitude(z, a_ia=1.5, b_ia=b_ia)
+    amplitude = ia_z_amp(z, a_ia=1.5, b_ia=b_ia)
 
-    spectra = ia_power_spectra(
+    spectra = ia_pk(
         cosmo,
         "nla",
         k=np.geomspace(1e-4, 1e2, 512),
@@ -182,7 +182,7 @@ class FakeWeakLensingTracer:
         self.use_A_ia = use_A_ia
 
 
-def test_make_ccl_ia_only_wl_tracer_uses_unity_ia_bias(monkeypatch) -> None:
+def test_make_ccl_ia_tracer_uses_unity_ia_bias(monkeypatch) -> None:
     """Tests that the IA only weak lensing tracer uses unity IA bias."""
     monkeypatch.setattr(
         ccl_backend.ccl,
@@ -194,7 +194,7 @@ def test_make_ccl_ia_only_wl_tracer_uses_unity_ia_bias(monkeypatch) -> None:
     z = np.array([0.1, 0.5, 1.0])
     nz = np.array([0.2, 0.5, 0.3])
 
-    tracer = ccl_backend.make_ccl_ia_only_wl_tracer(cosmo, z, nz)
+    tracer = ccl_backend.make_ccl_ia_tracer(cosmo, z, nz)
 
     assert isinstance(tracer, FakeWeakLensingTracer)
     assert tracer.cosmo is cosmo
@@ -210,7 +210,7 @@ def test_make_ccl_ia_only_wl_tracer_uses_unity_ia_bias(monkeypatch) -> None:
     np.testing.assert_allclose(ia_bias, np.ones_like(z))
 
 
-def test_make_ccl_ia_only_wl_tracer_rejects_mismatched_shapes(
+def test_make_ccl_ia_tracer_rejects_mismatched_shapes(
     monkeypatch,
 ) -> None:
     """Tests that the IA only weak lensing tracer rejects shape mismatch."""
@@ -225,7 +225,7 @@ def test_make_ccl_ia_only_wl_tracer_rejects_mismatched_shapes(
     nz = np.array([0.2, 0.5])
 
     with pytest.raises(ValueError, match="nz must have the same shape as z"):
-        ccl_backend.make_ccl_ia_only_wl_tracer(cosmo, z, nz)
+        ccl_backend.make_ccl_ia_tracer(cosmo, z, nz)
 
 
 @pytest.mark.parametrize(
@@ -241,4 +241,4 @@ def test_ia_tracer_rejects_invalid_redshift(
 ) -> None:
     """Tests that the intrinsic alignment tracer rejects invalid redshifts."""
     with pytest.raises(ValueError, match=match):
-        make_ccl_ia_only_wl_tracer(None, bad_z, [1.0, 1.0])
+        make_ccl_ia_tracer(None, bad_z, [1.0, 1.0])

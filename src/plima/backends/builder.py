@@ -8,34 +8,40 @@ from numpy.typing import ArrayLike
 
 from plima.backends import BACKENDS
 from plima.backends.alignment import (
-    alignment_power_spectra,
+    alignment_pk,
     resolve_alignment_model,
 )
 from plima.backends.ccl import to_pk2d
-from plima.backends.halo_model import make_halo_model_power_spectra
-from plima.backends.tatt import make_tatt_power_spectra
+from plima.backends.halo import make_halo_pk
+from plima.backends.tatt import make_tatt_pk
 from plima.models.model_registry import get_model_family
+from plima.utils.converters import resolve_z
 from plima.utils.validators import validate_grid
 
-__all__ = ["ia_power_spectra"]
+__all__ = ["ia_pk"]
 
 
-def ia_power_spectra(
+def ia_pk(
     cosmo: Any,
     model: str,
     *,
     k: ArrayLike,
-    z: ArrayLike,
+    z: ArrayLike | None = None,
+    a: ArrayLike | None = None,
     backend: str = "ccl",
     **kwargs: Any,
 ) -> dict[str, Any]:
     """Evaluate intrinsic alignment power spectra.
+
+    Supply exactly one of z or a. Coordinate-dependent parameters
+    must follow the ordering of the supplied grid.
 
     Args:
         cosmo: Cosmology or results object of the selected backend.
         model: Registered intrinsic alignment model name.
         k: Increasing wavenumbers in inverse Mpc.
         z: Increasing nonnegative redshifts.
+        a: Decreasing scale factors, supplied instead of z.
         backend: Cosmological backend: ccl, camb, or class.
         **kwargs: Parameters of the selected model.
 
@@ -58,14 +64,14 @@ def ia_power_spectra(
     if backend not in BACKENDS:
         raise ValueError(f"Unsupported backend {backend!r}.")
 
-    k, z = validate_grid(k, z)
+    k, z = validate_grid(k, resolve_z(z, a=a))
 
     if backend == "ccl":
         if k.size < 4 or z.size < 4:
             raise ValueError("CCL requires at least four points per grid.")
 
-    if family == "halo_model":
-        return make_halo_model_power_spectra(
+    if family == "halo":
+        return make_halo_pk(
             cosmo,
             k=k,
             z=z,
@@ -75,7 +81,7 @@ def ia_power_spectra(
         )
 
     if family == "tatt":
-        spectra = make_tatt_power_spectra(
+        spectra = make_tatt_pk(
             cosmo,
             k=k,
             z=z,
@@ -98,7 +104,7 @@ def ia_power_spectra(
             **options,
         )
 
-        spectra = alignment_power_spectra(
+        spectra = alignment_pk(
             matter_power,
             growth,
             omega_m,

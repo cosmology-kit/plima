@@ -2,11 +2,17 @@
 
 ## Unreleased
 
-- Add analytical accuracy and runtime benchmarks for LA and NLA.
-- Benchmark FAST-PT sampling convergence for TA, TT and TATT.
-- Benchmark halo mass integration convergence for both prescriptions.
-- Validate pairwise consistency across CCL, CAMB and CLASS.
-- Verify backend-independent alignment normalization.
+- Add redshift power-law and luminosity-dependent LA and NLA models.
+- Simplify public model, amplitude and power spectrum function names.
+- Rename halo model modules and registry identifiers to halo.
+- Standardize luminosity function and red fraction terminology.
+- Use redshift as the primary cosmological coordinate.
+- Accept exactly one of redshift or scale factor where applicable.
+- Centralize coordinate resolution and validation.
+- Preserve coordinate-dependent parameter ordering across backends.
+- Remove unnecessary halo coordinate conversions.
+- Validate redshift and scale factor equivalence across all backends.
+- Remove previous API names without compatibility aliases.
 
 - Add analytical accuracy and runtime benchmarks for LA and NLA.
 - Benchmark FAST-PT sampling convergence for TA, TT and TATT.

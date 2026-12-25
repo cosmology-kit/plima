@@ -1,24 +1,24 @@
 """Python library for intrinsic alignment models and power spectra."""
 
-from plima.backends.alignment import alignment_power_spectra
-from plima.backends.builder import ia_power_spectra
-from plima.backends.ccl import make_ccl_ia_only_wl_tracer
-from plima.backends.halo_model import (
-    halo_model_power_components,
-    halo_model_windowed_power_spectra,
+from plima.backends.alignment import alignment_pk
+from plima.backends.builder import ia_pk
+from plima.backends.ccl import make_ccl_ia_tracer
+from plima.backends.halo import (
+    halo_pk_components,
+    halo_windowed_pk,
 )
 from plima.models.alignment import (
-    alignment_amplitude,
-    alignment_lf_amplitude,
-    alignment_lum_amplitude,
-    alignment_mass_amplitude,
-    alignment_response,
-    alignment_z_amplitude,
-    alignment_z_powerlaw_amplitude,
-    ia_amplitude,
-    red_fraction_from_lumfunc,
+    ia_amp,
+    ia_const_amp,
+    ia_lum_amp,
+    ia_lumfunc_amp,
+    ia_mass_amp,
+    ia_response,
+    ia_z_amp,
+    ia_z_powlaw_amp,
+    red_frac_from_lumfunc,
 )
-from plima.models.halo_model import halo_model_ia_parameters
+from plima.models.halo import halo_params
 from plima.models.model_registry import (
     get_model,
     get_model_family,
@@ -26,34 +26,34 @@ from plima.models.model_registry import (
     register_ia_model,
 )
 from plima.models.tatt import (
-    ta_amplitudes,
-    tatt_amplitudes,
-    tatt_normalized_coefficients,
-    tt_amplitudes,
+    ta_amps,
+    tatt_amps,
+    tatt_coeffs,
+    tt_amps,
 )
 
 __all__ = [
-    "alignment_amplitude",
-    "alignment_lf_amplitude",
-    "alignment_lum_amplitude",
-    "alignment_mass_amplitude",
-    "alignment_power_spectra",
-    "alignment_response",
-    "alignment_z_amplitude",
-    "alignment_z_powerlaw_amplitude",
+    "alignment_pk",
     "get_model",
     "get_model_family",
-    "halo_model_ia_parameters",
-    "halo_model_power_components",
-    "halo_model_windowed_power_spectra",
-    "ia_amplitude",
-    "ia_power_spectra",
+    "halo_params",
+    "halo_pk_components",
+    "halo_windowed_pk",
+    "ia_amp",
+    "ia_const_amp",
+    "ia_lum_amp",
+    "ia_lumfunc_amp",
+    "ia_mass_amp",
+    "ia_pk",
+    "ia_response",
+    "ia_z_amp",
+    "ia_z_powlaw_amp",
     "list_models",
-    "make_ccl_ia_only_wl_tracer",
-    "red_fraction_from_lumfunc",
+    "make_ccl_ia_tracer",
+    "red_frac_from_lumfunc",
     "register_ia_model",
-    "ta_amplitudes",
-    "tatt_amplitudes",
-    "tatt_normalized_coefficients",
-    "tt_amplitudes",
+    "ta_amps",
+    "tatt_amps",
+    "tatt_coeffs",
+    "tt_amps",
 ]

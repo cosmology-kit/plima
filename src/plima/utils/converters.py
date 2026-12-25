@@ -18,6 +18,7 @@ from plima.utils.validators import (
 __all__ = [
     "redshift_to_scale_factor",
     "scale_factor_to_redshift",
+    "resolve_z",
 ]
 
 
@@ -63,3 +64,33 @@ def scale_factor_to_redshift(
     validate_positive(scale_factor, name="scale_factor")
 
     return 1.0 / scale_factor - 1.0
+
+
+def resolve_z(
+    z: ArrayLike | None = None,
+    *,
+    a: ArrayLike | None = None,
+) -> NDArray[np.float64]:
+    """Resolve redshift or scale factor into redshift.
+
+    Args:
+        z: Redshift values greater than minus one.
+        a: Positive scale factor values.
+
+    Returns:
+        Redshift values in the original input order.
+
+    Raises:
+        ValueError: If both or neither coordinate is supplied,
+            or if the coordinate values are invalid.
+    """
+    if (z is None) == (a is None):
+        raise ValueError("Supply exactly one of z or a.")
+
+    if a is not None:
+        z = scale_factor_to_redshift(a)
+
+    z = as_finite_float_array(z, name="z")
+    validate_greater_than(z, threshold=-1.0, name="z")
+
+    return z

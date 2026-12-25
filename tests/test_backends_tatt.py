@@ -5,14 +5,14 @@ import pyccl as ccl
 import pyccl.nl_pt as pt
 import pytest
 
-from plima.backends.alignment import alignment_power_spectra
+from plima.backends.alignment import alignment_pk
 from plima.backends.tatt import (
     interpolate_tatt_templates,
-    make_tatt_power_spectra,
-    tatt_power_spectra,
+    make_tatt_pk,
+    tatt_pk,
     tatt_templates,
 )
-from plima.models.tatt import tatt_normalized_coefficients
+from plima.models.tatt import tatt_coeffs
 
 
 @pytest.fixture(scope="module")
@@ -51,7 +51,7 @@ def test_tatt_reduces_to_nla(tatt_inputs, a1, eta1):
 
     z_pivot = 0.62
 
-    coefficients = tatt_normalized_coefficients(
+    coefficients = tatt_coeffs(
         z,
         growth_factor=growth,
         omega_m=omega_m,
@@ -62,7 +62,7 @@ def test_tatt_reduces_to_nla(tatt_inputs, a1, eta1):
         z_pivot=z_pivot,
     )
 
-    tatt = tatt_power_spectra(
+    tatt = tatt_pk(
         matter_power,
         growth,
         tatt_inputs["templates"],
@@ -72,7 +72,7 @@ def test_tatt_reduces_to_nla(tatt_inputs, a1, eta1):
 
     amplitude = a1 * ((1 + z) / (1 + z_pivot)) ** eta1
 
-    nla = alignment_power_spectra(
+    nla = alignment_pk(
         matter_power,
         growth,
         omega_m,
@@ -196,7 +196,7 @@ def test_tatt_spectra_match_ccl(ccl_reference, a1, a2, a1delta):
     """Tests that shared TATT spectra agree with native CCL."""
     ref = ccl_reference
 
-    coefficients = tatt_normalized_coefficients(
+    coefficients = tatt_coeffs(
         ref["z"],
         growth_factor=ref["growth"],
         omega_m=ref["omega_m"],
@@ -208,7 +208,7 @@ def test_tatt_spectra_match_ccl(ccl_reference, a1, a2, a1delta):
         eta1delta=1.2,
     )
 
-    actual = tatt_power_spectra(
+    actual = tatt_pk(
         ref["matter_power"],
         ref["growth"],
         ref["templates"],
@@ -250,7 +250,7 @@ def test_tatt_amplitude_scaling(tatt_inputs, factor):
     """Tests that TATT spectra obey linear and quadratic scaling."""
     inputs = tatt_inputs
 
-    coefficients = tatt_normalized_coefficients(
+    coefficients = tatt_coeffs(
         inputs["z"],
         growth_factor=inputs["growth"],
         omega_m=inputs["omega_m"],
@@ -268,13 +268,13 @@ def test_tatt_amplitude_scaling(tatt_inputs, factor):
         inputs["templates"],
     )
 
-    reference = tatt_power_spectra(
+    reference = tatt_pk(
         *args,
         **coefficients,
         return_ia_bb=True,
     )
 
-    scaled = tatt_power_spectra(
+    scaled = tatt_pk(
         *args,
         **{name: factor * values for name, values in coefficients.items()},
         return_ia_bb=True,
@@ -296,7 +296,7 @@ def test_tatt_output_keys(tatt_inputs, return_ia_bb):
     """Tests that TATT returns only the requested spectra."""
     inputs = tatt_inputs
 
-    spectra = tatt_power_spectra(
+    spectra = tatt_pk(
         inputs["matter_power"],
         inputs["growth"],
         inputs["templates"],
@@ -416,7 +416,7 @@ def test_tatt_invalid_spectrum_inputs(tatt_inputs, name, value):
     kwargs[name] = value
 
     with pytest.raises(ValueError):
-        tatt_power_spectra(**kwargs)
+        tatt_pk(**kwargs)
 
 
 @pytest.mark.parametrize(
@@ -439,7 +439,7 @@ def test_tatt_invalid_templates(tatt_inputs, case):
         templates["a00e"] = np.full(120, np.inf)
 
     with pytest.raises(ValueError):
-        tatt_power_spectra(
+        tatt_pk(
             tatt_inputs["matter_power"],
             tatt_inputs["growth"],
             templates,
@@ -540,9 +540,9 @@ def test_tatt_grid_convergence(
         "return_ia_bb": True,
     }
 
-    actual = make_tatt_power_spectra(cosmo, **options)
+    actual = make_tatt_pk(cosmo, **options)
 
-    reference = make_tatt_power_spectra(
+    reference = make_tatt_pk(
         cosmo,
         nk_per_decade=320,
         **options,
@@ -614,7 +614,7 @@ def test_tatt_one_loop_matches_ccl(
         "eta1delta": 1.2,
     }
 
-    coefficients = tatt_normalized_coefficients(
+    coefficients = tatt_coeffs(
         z,
         growth_factor=growth,
         omega_m=cosmo["Omega_m"],
@@ -637,7 +637,7 @@ def test_tatt_one_loop_matches_ccl(
         ),
     }
 
-    actual = make_tatt_power_spectra(
+    actual = make_tatt_pk(
         cosmo,
         k=k,
         z=z,
@@ -683,7 +683,7 @@ def test_tatt_invalid_spectrum_options(
 ) -> None:
     """Tests that invalid TATT spectrum options are rejected."""
     with pytest.raises(ValueError, match=match):
-        make_tatt_power_spectra(
+        make_tatt_pk(
             None,
             k=np.geomspace(1e-3, 1.0, 32),
             z=np.linspace(0.0, 2.0, 16),
@@ -691,12 +691,12 @@ def test_tatt_invalid_spectrum_options(
         )
 
 
-def test_make_tatt_power_spectra_rejects_invalid_redshift() -> None:
+def test_make_tatt_pk_rejects_invalid_redshift() -> None:
     """Tests that the high level TATT helper rejects invalid redshifts."""
     cosmo = {"Omega_m": 0.3}
 
     with pytest.raises(ValueError, match="z"):
-        make_tatt_power_spectra(
+        make_tatt_pk(
             cosmo,
             k=np.geomspace(1e-3, 10, 32),
             z=[-1.0, 0.0, 0.5, 1.0],

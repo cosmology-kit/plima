@@ -9,7 +9,7 @@ from plima.utils.validators import (
     as_finite_float_array,
     as_float_array,
     validate_finite,
-    validate_fraction,
+    validate_frac,
     validate_greater_than,
     validate_non_negative,
     validate_positive,
@@ -155,9 +155,9 @@ def test_validate_greater_than_message() -> None:
         validate_greater_than([-1.0], threshold=-1.0, name="z")
 
 
-def test_validate_fraction_valid() -> None:
+def test_validate_frac_valid() -> None:
     """Tests that fractions in the closed unit interval pass validation."""
-    validate_fraction([0.0, 0.5, 1.0], name="fraction")
+    validate_frac([0.0, 0.5, 1.0], name="fraction")
 
 
 @pytest.mark.parametrize(
@@ -169,16 +169,16 @@ def test_validate_fraction_valid() -> None:
         [0.5, np.inf],
     ],
 )
-def test_validate_fraction_bad(values: list[float]) -> None:
+def test_validate_frac_bad(values: list[float]) -> None:
     """Tests that invalid fractions fail validation."""
     with pytest.raises(ValueError, match="fraction"):
-        validate_fraction(values, name="fraction")
+        validate_frac(values, name="fraction")
 
 
-def test_validate_fraction_bounds() -> None:
+def test_validate_frac_bounds() -> None:
     """Tests that fraction validation includes both boundaries."""
-    validate_fraction(0.0, name="fraction")
-    validate_fraction(1.0, name="fraction")
+    validate_frac(0.0, name="fraction")
+    validate_frac(1.0, name="fraction")
 
 
 def test_validators_accept_arrays() -> None:
@@ -189,7 +189,7 @@ def test_validators_accept_arrays() -> None:
     validate_positive(values, name="values")
     validate_non_negative(values, name="values")
     validate_greater_than(values, threshold=0.0, name="values")
-    validate_fraction(np.array([0.0, 0.5, 1.0]), name="fraction")
+    validate_frac(np.array([0.0, 0.5, 1.0]), name="fraction")
 
 
 def test_validator_names_in_errors() -> None:

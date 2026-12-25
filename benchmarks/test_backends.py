@@ -11,7 +11,7 @@ import pyccl as ccl
 import pytest
 from classy import Class
 
-from plima import ia_power_spectra
+from plima import ia_pk
 from plima.backends import BACKENDS
 
 pytestmark = pytest.mark.slow
@@ -109,12 +109,12 @@ def cosmologies() -> Iterator[dict[str, Any]]:
             3e-3,
         ),
         (
-            "halo_model",
+            "halo",
             {"prescription": "full"},
             1e-3,
         ),
         (
-            "halo_model",
+            "halo",
             {"prescription": "windowed"},
             3e-3,
         ),
@@ -135,7 +135,7 @@ def test_backend_benchmark(
     results = {}
 
     for backend, cosmo in cosmologies.items():
-        ia_power_spectra(
+        ia_pk(
             cosmo,
             model,
             backend=backend,
@@ -146,7 +146,7 @@ def test_backend_benchmark(
 
         start = perf_counter()
 
-        spectra = ia_power_spectra(
+        spectra = ia_pk(
             cosmo,
             model,
             backend=backend,
@@ -161,6 +161,28 @@ def test_backend_benchmark(
             name: spectrum(k, a)[::-1] if backend == "ccl" else spectrum
             for name, spectrum in spectra.items()
         }
+
+        spectra_from_a = ia_pk(
+            cosmo,
+            model,
+            backend=backend,
+            k=k,
+            a=a[::-1],
+            **parameters,
+        )
+
+        assert spectra_from_a.keys() == spectra.keys()
+
+        for name, spectrum in spectra_from_a.items():
+            actual = spectrum(k, a)[::-1] if backend == "ccl" else spectrum
+            expected = results[backend][name]
+
+            np.testing.assert_allclose(
+                actual,
+                expected,
+                rtol=1e-10,
+                atol=1e-12,
+            )
 
         print(f"\n{model.upper()}: {backend.upper()}, runtime={elapsed:.6f} s")
 
@@ -197,7 +219,7 @@ def test_backend_benchmark(
 
 
 @pytest.mark.parametrize("model", ["la", "nla"])
-def test_backend_alignment_response(
+def test_backend_ia_response(
     cosmologies: dict[str, Any],
     model: str,
 ) -> None:
@@ -225,7 +247,7 @@ def test_backend_alignment_response(
             "omega_m": omega_m,
         }
 
-        spectra = ia_power_spectra(
+        spectra = ia_pk(
             cosmo,
             model,
             backend=backend,

@@ -6,7 +6,7 @@ from numpy.typing import ArrayLike
 
 from plima import register_ia_model
 from plima.backends.alignment import (
-    alignment_power_spectra,
+    alignment_pk,
     resolve_alignment_model,
 )
 from plima.models import model_registry
@@ -56,15 +56,13 @@ def test_zero_wavenumber() -> None:
     "amplitude",
     [1.5, -1.5, 0.0, [1.0, 2.0, 3.0]],
 )
-def test_alignment_power_spectra(amplitude: ArrayLike) -> None:
+def test_alignment_pk(amplitude: ArrayLike) -> None:
     """Tests that numerical spectra reproduce the alignment equations."""
     matter = np.arange(1.0, 13.0).reshape(3, 4)
     growth = np.array([1.0, 0.8, 0.6])
     omega_m = 0.3
 
-    spectra = alignment_power_spectra(
-        matter, growth, omega_m, amplitude=amplitude
-    )
+    spectra = alignment_pk(matter, growth, omega_m, amplitude=amplitude)
 
     response = (-np.asarray(amplitude) * C1_RHO_CRITICAL * omega_m / growth)[
         :, None
@@ -104,12 +102,12 @@ def test_invalid_spectrum_inputs(
 ) -> None:
     """Tests that invalid numerical spectrum inputs are rejected."""
     with pytest.raises(ValueError):
-        alignment_power_spectra(matter, growth, 0.3, amplitude=amplitude)
+        alignment_pk(matter, growth, 0.3, amplitude=amplitude)
 
 
 @pytest.mark.parametrize("family", ["la", "nla"])
 @pytest.mark.parametrize(
-    "suffix", ["", "_z", "_m", "_lf", "_z_powerlaw", "_lum"]
+    "suffix", ["", "_z", "_m", "_lumfunc", "_z_powlaw", "_lum"]
 )
 def test_resolve_alignment_model(family: str, suffix: str) -> None:
     """Tests that alignment models select the correct matter power."""
@@ -153,12 +151,12 @@ def test_custom_alignment_model(
 
 
 @pytest.mark.parametrize("family", ["la", "nla"])
-def test_resolve_alignment_z_powerlaw(family: str) -> None:
+def test_resolve_alignment_z_powlaw(family: str) -> None:
     """Tests that redshift power law models resolve physical inputs."""
     z = np.linspace(0.0, 2.0, 5)
 
     nonlinear, amplitude = resolve_alignment_model(
-        family + "_z_powerlaw",
+        family + "_z_powlaw",
         z,
         a_ia=1.5,
         eta=2.0,

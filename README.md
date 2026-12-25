@@ -50,6 +50,36 @@ The development documentation is available at:
 
 https://cosmology-kit.github.io/plima/main/
 
+## Usage
+
+Evaluate intrinsic alignment power spectra using a registered model:
+
+```python
+import numpy as np
+import pyccl as ccl
+
+from plima import ia_pk
+
+cosmo = ccl.CosmologyVanillaLCDM(
+    transfer_function="bbks",
+    matter_power_spectrum="halofit",
+)
+
+k = np.geomspace(1e-3, 10.0, 128)
+z = np.linspace(0.0, 3.0, 32)
+
+spectra = ia_pk(cosmo, "nla", k=k, z=z, a_ia=1.5)
+```
+
+Redshift is the primary coordinate. Supply exactly one of `z` or `a`.
+For power spectrum calculations, redshifts must increase and scale
+factors must decrease. Coordinate-dependent parameters follow the
+supplied grid ordering.
+
+Wavenumbers are in inverse Mpc and power spectra are in cubic Mpc.
+CCL returns native `Pk2D` objects, while CAMB and CLASS return arrays
+with shape `(n_z, n_k)`.
+
 ## Citation
 
 If you use PLIMA in your research, please cite it.
