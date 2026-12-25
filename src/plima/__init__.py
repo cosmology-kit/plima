@@ -13,6 +13,7 @@ from plima.models.alignment import (
     alignment_mass_amplitude,
     alignment_response,
     alignment_z_amplitude,
+    alignment_z_powerlaw_amplitude,
     ia_amplitude,
     red_fraction_from_lumfunc,
 )
@@ -37,6 +38,7 @@ __all__ = [
     "alignment_power_spectra",
     "alignment_response",
     "alignment_z_amplitude",
+    "alignment_z_powerlaw_amplitude",
     "get_model",
     "get_model_family",
     "halo_model_ia_parameters",

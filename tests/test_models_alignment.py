@@ -11,6 +11,7 @@ from plima.models.alignment import (
     alignment_mass_amplitude,
     alignment_response,
     alignment_z_amplitude,
+    alignment_z_powerlaw_amplitude,
     red_fraction_from_lumfunc,
 )
 from plima.models.model_registry import (
@@ -421,6 +422,8 @@ def test_alignment_negative_amplitude() -> None:
         ("nla", alignment_amplitude),
         ("la_z", alignment_z_amplitude),
         ("nla_z", alignment_z_amplitude),
+        ("la_z_powerlaw", alignment_z_powerlaw_amplitude),
+        ("nla_z_powerlaw", alignment_z_powerlaw_amplitude),
         ("la_m", alignment_mass_amplitude),
         ("nla_m", alignment_mass_amplitude),
         ("la_lf", alignment_lf_amplitude),
@@ -431,3 +434,69 @@ def test_alignment_registration(name, function) -> None:
     """Tests that alignment models are registered correctly."""
     assert name in list_models()
     assert get_model(name) is function
+
+
+@pytest.mark.parametrize("eta", [-2.0, 0.0, 1.0, 2.0])
+@pytest.mark.parametrize("a_ia", [-1.5, 0.0, 1.5])
+def test_alignment_z_powerlaw_formula(
+    eta: float,
+    a_ia: float,
+) -> None:
+    """Tests that redshift power law amplitudes match the formula."""
+    z = np.array([0.0, 0.62, 1.0, 2.0])
+
+    actual = alignment_z_powerlaw_amplitude(z, a_ia=a_ia, eta=eta)
+    expected = a_ia * ((1.0 + z) / 1.62) ** eta
+
+    np.testing.assert_allclose(actual, expected)
+
+
+@pytest.mark.parametrize("eta", [-3.0, 0.0, 3.0])
+def test_alignment_z_powerlaw_pivot(eta: float) -> None:
+    """Tests that the amplitude equals a_ia at the pivot."""
+    actual = alignment_z_powerlaw_amplitude(
+        [0.5], a_ia=2.0, eta=eta, pivot_redshift=0.5
+    )
+
+    np.testing.assert_allclose(actual, [2.0])
+
+
+def test_alignment_z_powerlaw_constant_limit() -> None:
+    """Tests that zero evolution recovers constant alignment."""
+    z = np.linspace(0.0, 3.0, 32)
+
+    np.testing.assert_allclose(
+        alignment_z_powerlaw_amplitude(z, a_ia=1.5),
+        alignment_amplitude(z, a_ia=1.5),
+    )
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [
+        ("z", [-1.0]),
+        ("z", [np.nan]),
+        ("z", [np.inf]),
+        ("pivot_redshift", -1.0),
+        ("pivot_redshift", np.nan),
+        ("a_ia", np.nan),
+        ("a_ia", np.inf),
+        ("eta", np.nan),
+        ("eta", np.inf),
+    ],
+)
+def test_alignment_z_powerlaw_invalid_inputs(
+    name: str,
+    value: float | list[float],
+) -> None:
+    """Tests that invalid redshift power law inputs are rejected."""
+    parameters = {
+        "z": [0.5],
+        "a_ia": 1.0,
+        "eta": 1.0,
+        "pivot_redshift": 0.62,
+    }
+    parameters[name] = value
+
+    with pytest.raises(ValueError, match=name):
+        alignment_z_powerlaw_amplitude(**parameters)

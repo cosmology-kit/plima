@@ -27,6 +27,7 @@ from plima.utils.constants import (
 from plima.utils.converters import redshift_to_scale_factor
 from plima.utils.validators import (
     as_finite_float_array,
+    validate_finite,
     validate_fraction,
     validate_greater_than,
     validate_positive,
@@ -37,6 +38,7 @@ __all__ = [
     "alignment_amplitude",
     "alignment_mass_amplitude",
     "alignment_z_amplitude",
+    "alignment_z_powerlaw_amplitude",
     "red_fraction_from_lumfunc",
     "alignment_lf_amplitude",
     "alignment_response",
@@ -106,6 +108,45 @@ def alignment_z_amplitude(
     pivot_scale_factor = redshift_to_scale_factor(pivot_redshift)
 
     return a_ia + b_ia * (scale_factor / pivot_scale_factor - 1.0)
+
+
+@register_ia_model("la_z_powerlaw", family="la")
+@register_ia_model("nla_z_powerlaw", family="nla")
+def alignment_z_powerlaw_amplitude(
+    z: ArrayLike,
+    *,
+    a_ia: float,
+    eta: float = 0.0,
+    pivot_redshift: float = DEFAULT_PIVOT_REDSHIFT,
+) -> NDArray[np.float64]:
+    """Return a power law redshift dependent IA amplitude.
+
+    The redshift scaling follows the parameterization of Joachimi
+    et al. (2011), arXiv:1008.3491.
+
+    Args:
+        z: Redshift values greater than minus one.
+        a_ia: Intrinsic alignment amplitude at the pivot redshift.
+        eta: Power law exponent of the redshift dependence.
+        pivot_redshift: Redshift used to normalize the power law.
+
+    Returns:
+        Redshift dependent intrinsic alignment amplitude.
+
+    Raises:
+        ValueError: If inputs are nonfinite or redshifts are not
+            greater than minus one.
+    """
+    z = as_finite_float_array(z, name="z")
+
+    validate_greater_than(z, threshold=-1.0, name="z")
+    validate_greater_than(
+        pivot_redshift, threshold=-1.0, name="pivot_redshift"
+    )
+    validate_finite(a_ia, name="a_ia")
+    validate_finite(eta, name="eta")
+
+    return a_ia * ((1.0 + z) / (1.0 + pivot_redshift)) ** eta
 
 
 @register_ia_model("la_m", family="la")
