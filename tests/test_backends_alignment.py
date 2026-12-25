@@ -108,7 +108,9 @@ def test_invalid_spectrum_inputs(
 
 
 @pytest.mark.parametrize("family", ["la", "nla"])
-@pytest.mark.parametrize("suffix", ["", "_z", "_m", "_lf", "_z_powerlaw"])
+@pytest.mark.parametrize(
+    "suffix", ["", "_z", "_m", "_lf", "_z_powerlaw", "_luminosity"]
+)
 def test_resolve_alignment_model(family: str, suffix: str) -> None:
     """Tests that alignment models select the correct matter power."""
     z = np.linspace(0.0, 2.0, 5)
@@ -165,3 +167,23 @@ def test_resolve_alignment_z_powerlaw(family: str) -> None:
 
     assert nonlinear == (family == "nla")
     np.testing.assert_allclose(amplitude, 1.5 * ((1.0 + z) / 1.5) ** 2)
+
+
+@pytest.mark.parametrize("family", ["la", "nla"])
+def test_resolve_alignment_luminosity(family: str) -> None:
+    """Tests that luminosity models resolve physical inputs."""
+    z = np.array([0.0, 0.62, 1.0])
+    ratio = np.array([0.5, 1.0, 2.0])
+
+    nonlinear, amplitude = resolve_alignment_model(
+        family + "_luminosity",
+        z,
+        a_ia=1.5,
+        luminosity_ratio=ratio,
+        beta=2.0,
+        eta=1.0,
+    )
+
+    assert nonlinear == (family == "nla")
+
+    np.testing.assert_allclose(amplitude, 1.5 * ratio**2 * (1.0 + z) / 1.62)

@@ -37,6 +37,7 @@ __all__ = [
     "ia_amplitude",
     "alignment_amplitude",
     "alignment_mass_amplitude",
+    "alignment_luminosity_amplitude",
     "alignment_z_amplitude",
     "alignment_z_powerlaw_amplitude",
     "red_fraction_from_lumfunc",
@@ -147,6 +148,54 @@ def alignment_z_powerlaw_amplitude(
     validate_finite(eta, name="eta")
 
     return a_ia * ((1.0 + z) / (1.0 + pivot_redshift)) ** eta
+
+
+@register_ia_model("la_luminosity", family="la")
+@register_ia_model("nla_luminosity", family="nla")
+def alignment_luminosity_amplitude(
+    z: ArrayLike,
+    *,
+    a_ia: float,
+    luminosity_ratio: ArrayLike,
+    beta: float = 0.0,
+    eta: float = 0.0,
+    pivot_redshift: float = DEFAULT_PIVOT_REDSHIFT,
+) -> NDArray[np.float64]:
+    """Return a luminosity and redshift dependent IA amplitude.
+
+    The parameterization follows Joachimi et al. (2011),
+    arXiv:1008.3491.
+
+    Args:
+        z: Redshift values greater than minus one.
+        a_ia: IA amplitude at the reference luminosity and redshift.
+        luminosity_ratio: Luminosity relative to a reference luminosity.
+            Must be positive and broadcastable with ``z``.
+        beta: Power law exponent of the luminosity dependence.
+        eta: Power law exponent of the redshift dependence.
+        pivot_redshift: Redshift used to normalize the power law.
+
+    Returns:
+        Luminosity and redshift dependent intrinsic alignment amplitude.
+
+    Raises:
+        ValueError: If inputs are nonfinite, luminosity ratios are not
+            positive, or redshifts are not greater than minus one.
+    """
+    luminosity_ratio = as_finite_float_array(
+        luminosity_ratio, name="luminosity_ratio"
+    )
+    validate_positive(luminosity_ratio, name="luminosity_ratio")
+    validate_finite(beta, name="beta")
+
+    amplitude = alignment_z_powerlaw_amplitude(
+        z,
+        a_ia=a_ia,
+        eta=eta,
+        pivot_redshift=pivot_redshift,
+    )
+
+    return amplitude * luminosity_ratio**beta
 
 
 @register_ia_model("la_m", family="la")

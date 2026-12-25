@@ -10,6 +10,7 @@ from plima.backends.halo_model import (
 from plima.models.alignment import (
     alignment_amplitude,
     alignment_lf_amplitude,
+    alignment_luminosity_amplitude,
     alignment_mass_amplitude,
     alignment_response,
     alignment_z_amplitude,
@@ -34,6 +35,7 @@ from plima.models.tatt import (
 __all__ = [
     "alignment_amplitude",
     "alignment_lf_amplitude",
+    "alignment_luminosity_amplitude",
     "alignment_mass_amplitude",
     "alignment_power_spectra",
     "alignment_response",

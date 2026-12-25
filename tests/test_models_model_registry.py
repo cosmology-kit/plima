@@ -24,6 +24,8 @@ def test_registered_models() -> None:
         "nla_m",
         "la_lf",
         "nla_lf",
+        "la_luminosity",
+        "nla_luminosity",
         "ta",
         "tt",
         "tatt",
