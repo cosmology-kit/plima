@@ -17,6 +17,8 @@ def test_registered_models() -> None:
         "nla_m",
         "la_lf",
         "nla_lf",
+        "ta",
+        "tt",
         "tatt",
         "halo_model",
     }

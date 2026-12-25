@@ -14,7 +14,7 @@ import numpy as np
 from numpy.typing import ArrayLike
 
 from plima.models.alignment import alignment_response
-from plima.models.model_registry import register_ia_model
+from plima.models.model_registry import get_model, register_ia_model
 from plima.utils.constants import C1_RHO_CRITICAL, DEFAULT_PIVOT_REDSHIFT
 from plima.utils.types import FloatArray
 from plima.utils.validators import (
@@ -25,6 +25,8 @@ from plima.utils.validators import (
 )
 
 __all__ = [
+    "ta_amplitudes",
+    "tt_amplitudes",
     "tatt_amplitudes",
     "tatt_normalized_coefficients",
     "unity_ia_bias",
@@ -87,21 +89,79 @@ def tatt_amplitudes(
     }
 
 
+@register_ia_model("ta", amplitude=False)
+def ta_amplitudes(
+    z: ArrayLike,
+    *,
+    a1: float = 1.0,
+    a1delta: float = 0.0,
+    eta1: float = 0.0,
+    eta1delta: float = 0.0,
+    z_pivot: float = DEFAULT_PIVOT_REDSHIFT,
+) -> dict[str, FloatArray]:
+    """Return tidal alignment amplitudes with zero tidal torquing.
+
+    Args:
+        z: Redshift values.
+        a1: Linear tidal alignment amplitude.
+        a1delta: Source density weighting amplitude.
+        eta1: Redshift evolution index for ``a1``.
+        eta1delta: Redshift evolution index for ``a1delta``.
+        z_pivot: Pivot redshift.
+
+    Returns:
+        TATT amplitudes restricted to tidal alignment.
+    """
+    return tatt_amplitudes(
+        z,
+        a1=a1,
+        a2=0.0,
+        a1delta=a1delta,
+        eta1=eta1,
+        eta1delta=eta1delta,
+        z_pivot=z_pivot,
+    )
+
+
+@register_ia_model("tt", amplitude=False)
+def tt_amplitudes(
+    z: ArrayLike,
+    *,
+    a2: float = 1.0,
+    eta2: float = 0.0,
+    z_pivot: float = DEFAULT_PIVOT_REDSHIFT,
+) -> dict[str, FloatArray]:
+    """Return pure tidal torquing amplitudes.
+
+    Args:
+        z: Redshift values.
+        a2: Quadratic tidal torquing amplitude.
+        eta2: Redshift evolution index for ``a2``.
+        z_pivot: Pivot redshift.
+
+    Returns:
+        TATT amplitudes restricted to tidal torquing.
+    """
+    return tatt_amplitudes(
+        z,
+        a1=0.0,
+        a2=a2,
+        a1delta=0.0,
+        eta2=eta2,
+        z_pivot=z_pivot,
+    )
+
+
 def tatt_normalized_coefficients(
     z: ArrayLike,
     *,
     growth_factor: ArrayLike,
     omega_m: float,
-    a1: float = 1.0,
-    a2: float = 0.0,
-    a1delta: float = 0.0,
-    eta1: float = 0.0,
-    eta2: float = 0.0,
-    eta1delta: float = 0.0,
-    z_pivot: float = DEFAULT_PIVOT_REDSHIFT,
+    model: str = "tatt",
     c1_rho_critical: float = C1_RHO_CRITICAL,
     omega_m_fid: float = 0.3,
     use_omega_m_squared_for_c2: bool = False,
+    **kwargs: float,
 ) -> dict[str, FloatArray]:
     """Return normalized TATT coefficients.
 
@@ -117,19 +177,14 @@ def tatt_normalized_coefficients(
         z: Redshift values.
         growth_factor: Linear growth factor evaluated at ``z``.
         omega_m: Matter density parameter for the cosmology.
-        a1: Linear tidal alignment amplitude at the pivot redshift.
-        a2: Quadratic tidal torquing amplitude at the pivot redshift.
-        a1delta: Source density weighting amplitude at the pivot redshift.
-        eta1: Redshift evolution index for ``a1``.
-        eta2: Redshift evolution index for ``a2``.
-        eta1delta: Redshift evolution index for ``a1delta``.
-        z_pivot: Pivot redshift.
+        model: Tidal alignment model: ta, tt, or tatt.
         c1_rho_critical: IA normalization constant.
         omega_m_fid: Fiducial matter density parameter used by one ``c2``
             convention.
         use_omega_m_squared_for_c2: If true, use the convention with
             ``omega_m ** 2 / omega_m_fid`` for ``c2``. If false, use the
             convention with one power of ``omega_m``.
+        **kwargs: Parameters of the selected amplitude model.
 
     Returns:
         Dictionary containing ``c1``, ``c2``, and ``cdelta`` arrays.
@@ -156,16 +211,10 @@ def tatt_normalized_coefficients(
     validate_positive(omega_m_fid, name="omega_m_fid")
     validate_positive(c1_rho_critical, name="c1_rho_critical")
 
-    amplitudes = tatt_amplitudes(
-        z,
-        a1=a1,
-        a2=a2,
-        a1delta=a1delta,
-        eta1=eta1,
-        eta2=eta2,
-        eta1delta=eta1delta,
-        z_pivot=z_pivot,
-    )
+    if model not in ("ta", "tt", "tatt"):
+        raise ValueError(f"Unsupported tidal alignment model {model!r}.")
+
+    amplitudes = get_model(model)(z, **kwargs)
 
     a1_z = amplitudes["a1"]
     a2_z = amplitudes["a2"]

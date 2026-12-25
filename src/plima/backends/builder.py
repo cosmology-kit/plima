@@ -76,12 +76,13 @@ def ia_power_spectra(
         a = redshift_to_scale_factor(z[::-1])
         return make_ccl_halo_model_power_spectra(cosmo, k=k, a=a, **kwargs)
 
-    if model == "tatt":
+    if model in ("ta", "tt", "tatt"):
         spectra = make_tatt_power_spectra(
             cosmo,
             k=k,
             z=z,
             backend=backend,
+            model=model,
             **kwargs,
         )
 

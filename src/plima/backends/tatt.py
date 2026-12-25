@@ -338,6 +338,7 @@ def make_tatt_power_spectra(
     k: ArrayLike,
     z: ArrayLike,
     backend: str = "ccl",
+    model: str = "tatt",
     matter_power_kind: str = "nonlinear",
     log10k_min: float = -4.0,
     log10k_max: float = 2.0,
@@ -353,13 +354,14 @@ def make_tatt_power_spectra(
     return_ia_bb: bool = False,
     **kwargs: Any,
 ) -> dict[str, FloatArray]:
-    """Evaluate TATT spectra using a cosmological backend.
+    """Evaluate TA, TT or TATT spectra using a cosmological backend.
 
     Args:
         cosmo: Cosmology or results object of the selected backend.
         k: Increasing output wavenumbers in inverse Mpc.
         z: Increasing nonnegative redshifts.
         backend: Cosmological backend: ccl, camb, or class.
+        model: Tidal alignment model: ta, tt, or tatt.
         matter_power_kind: Leading matter power prescription:
             linear, nonlinear, or pt (one-loop perturbation theory).
         log10k_min: Lower internal log10 wavenumber limit.
@@ -448,6 +450,7 @@ def make_tatt_power_spectra(
         z,
         growth_factor=growth,
         omega_m=omega_m,
+        model=model,
         **kwargs,
     )
 
