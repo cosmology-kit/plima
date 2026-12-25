@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any
 
 import numpy as np
@@ -9,7 +10,8 @@ import pyccl as ccl
 from numpy.typing import ArrayLike
 
 from plima.backends.ccl.spectrum_registry import register_ia_spectra
-from plima.utils.constants import C1_RHO_CRITICAL
+from plima.models.halo_model import halo_model_ia_parameters
+from plima.utils.constants import C1_RHO_CRITICAL, DEFAULT_PIVOT_REDSHIFT
 from plima.utils.types import FloatArray
 from plima.utils.validators import (
     as_finite_float_array,
@@ -29,7 +31,7 @@ def halo_model_nla_prefactor(
     cosmo: Any,
     a: ArrayLike,
     *,
-    a_ia: float = 1.0,
+    a_ia: ArrayLike = 1.0,
     c1_rho_critical: float = C1_RHO_CRITICAL,
 ) -> FloatArray:
     """Return the NLA intrinsic alignment prefactor.
@@ -137,6 +139,9 @@ def make_ccl_halo_model_ia_power_spectra(
     a_ia: float = 1.0,
     a1h: float = 0.001,
     b: float = -2.0,
+    eta_ia: float = 0.0,
+    eta_1h: float = 0.0,
+    z_pivot: float = DEFAULT_PIVOT_REDSHIFT,
     mass_def: str = "200m",
     use_linear_2h: bool = True,
 ) -> dict[str, Any]:
@@ -149,6 +154,9 @@ def make_ccl_halo_model_ia_power_spectra(
         a_ia: Large scale intrinsic alignment amplitude.
         a1h: Satellite one halo alignment amplitude.
         b: Satellite shear radial power law slope.
+        eta_ia: Central alignment redshift evolution index.
+        eta_1h: Satellite alignment redshift evolution index.
+        z_pivot: Pivot redshift for alignment amplitudes.
         mass_def: Halo mass definition passed to CCL.
         use_linear_2h: If True, use linear matter power for central two halo
             terms.
@@ -171,11 +179,21 @@ def make_ccl_halo_model_ia_power_spectra(
         msg = "a must be one dimensional."
         raise ValueError(msg)
 
+    if k.size == 0 or a.size == 0:
+        msg = "k and a must be nonempty."
+        raise ValueError(msg)
+
     validate_positive(k, name="k")
     validate_positive(a, name="a")
-    validate_finite(a_ia, name="a_ia")
-    validate_finite(a1h, name="a1h")
-    validate_finite(b, name="b")
+    parameters = halo_model_ia_parameters(
+        1.0 / a - 1.0,
+        a_ia=a_ia,
+        a1h=a1h,
+        b=b,
+        eta_ia=eta_ia,
+        eta_1h=eta_1h,
+        z_pivot=z_pivot,
+    )
 
     concentration = ccl.halos.ConcentrationDuffy08(mass_def=mass_def)
     mass_function = ccl.halos.MassFuncTinker10(mass_def=mass_def)
@@ -190,7 +208,7 @@ def make_ccl_halo_model_ia_power_spectra(
     satellite_shear = ccl.halos.SatelliteShearHOD(
         concentration=concentration,
         mass_def=mass_def,
-        a1h=a1h,
+        a1h=float(parameters["a1h"][0]),
         b=b,
     )
 
@@ -201,7 +219,7 @@ def make_ccl_halo_model_ia_power_spectra(
         fourier_analytic=True,
     )
 
-    c_ia = halo_model_nla_prefactor(cosmo, a, a_ia=a_ia)
+    c_ia = halo_model_nla_prefactor(cosmo, a, a_ia=parameters["a_ia"])
 
     pk_matter = (
         cosmo.get_linear_power() if use_linear_2h else cosmo.get_nonlin_power()
@@ -221,38 +239,54 @@ def make_ccl_halo_model_ia_power_spectra(
         pk=c_ia.reshape(-1, 1) * matter_power,
     )
 
-    ii_1h_ss = ccl.halos.halomod_Pk2D(
-        cosmo,
-        hmc,
+    satellite_amplitude = parameters["a1h"]
+
+    def evaluate_satellite_integral(
+        function: Callable[..., FloatArray],
+        *profiles: Any,
+        **kwargs: Any,
+    ) -> FloatArray:
+        """Evaluate a halo integral with evolving satellite alignment."""
+        if np.all(satellite_amplitude == satellite_amplitude[0]):
+            return function(cosmo, hmc, k, a, *profiles, **kwargs)
+
+        values = np.empty((a.size, k.size))
+
+        for i, aa in enumerate(a):
+            satellite_shear.update_parameters(
+                a1h=float(satellite_amplitude[i]),
+            )
+            values[i] = function(cosmo, hmc, k, aa, *profiles, **kwargs)
+
+        return values
+
+    def satellite_power(
+        profile: Any,
+        **kwargs: Any,
+    ) -> ccl.Pk2D:
+        """Return a satellite alignment power spectrum."""
+        values = evaluate_satellite_integral(
+            ccl.halos.halomod_power_spectrum,
+            profile,
+            **kwargs,
+        )
+        return _pk2d_from_array(k=k, a=a, pk=values)
+
+    ii_1h_ss = satellite_power(
         satellite_shear,
         prof_2pt=ccl.halos.Profile2ptHOD(),
         get_2h=False,
-        a_arr=a,
-        lk_arr=np.log(k),
     )
 
-    ii_2h_ss = ccl.halos.halomod_Pk2D(
-        cosmo,
-        hmc,
+    ii_2h_ss = satellite_power(
         satellite_shear,
         get_1h=False,
         p_of_k_a=pk_matter,
-        a_arr=a,
-        lk_arr=np.log(k),
     )
 
-    bias_gamma = ccl.halos.halomod_bias_1pt(
-        cosmo,
-        hmc,
-        k,
-        a,
+    bias_gamma = evaluate_satellite_integral(
+        ccl.halos.halomod_bias_1pt,
         satellite_shear,
-    )
-    bias_gamma = _power_grid(
-        bias_gamma,
-        k=k,
-        a=a,
-        name="bias_gamma",
     )
 
     pk_b_gamma = _pk2d_from_array(
@@ -266,28 +300,20 @@ def make_ccl_halo_model_ia_power_spectra(
     ii_2h_cc = _pk2d_from_array(
         k=k,
         a=a,
-        pk=c_ia.reshape(-1, 1) ** 2 * matter_power,
+        pk=c_ia[:, None] ** 2 * matter_power,
     )
 
-    gi_1h_s = ccl.halos.halomod_Pk2D(
-        cosmo,
-        hmc,
+    gi_1h_s = satellite_power(
         matter_profile,
         prof2=satellite_shear,
         get_2h=False,
-        a_arr=a,
-        lk_arr=np.log(k),
     )
 
-    gi_2h_s = ccl.halos.halomod_Pk2D(
-        cosmo,
-        hmc,
+    gi_2h_s = satellite_power(
         matter_profile,
         prof2=satellite_shear,
         get_1h=False,
         p_of_k_a=pk_matter,
-        a_arr=a,
-        lk_arr=np.log(k),
     )
 
     gi_2h_c = -1.0 * c_pk_lin
@@ -311,7 +337,7 @@ def make_ccl_halo_model_windowed_power_spectra(
     k: ArrayLike,
     a: ArrayLike,
     ia_power_spectra: dict[str, Any],
-    a_ia: float = 1.0,
+    a_ia: ArrayLike = 1.0,
     k_1h: float | None = None,
     k_2h: float | None = None,
 ) -> dict[str, Any]:
@@ -345,6 +371,10 @@ def make_ccl_halo_model_windowed_power_spectra(
 
     if a.ndim != 1:
         msg = "a must be one dimensional."
+        raise ValueError(msg)
+
+    if k.size == 0 or a.size == 0:
+        msg = "k and a must be nonempty."
         raise ValueError(msg)
 
     validate_positive(k, name="k")
@@ -426,6 +456,9 @@ def make_ccl_halo_model_power_spectra(
     a_ia: float = 1.0,
     a1h: float = 0.001,
     b: float = -2.0,
+    eta_ia: float = 0.0,
+    eta_1h: float = 0.0,
+    z_pivot: float = DEFAULT_PIVOT_REDSHIFT,
     k_1h: float | None = None,
     k_2h: float | None = None,
     mass_def: str = "200m",
@@ -440,6 +473,9 @@ def make_ccl_halo_model_power_spectra(
         a_ia: Large scale intrinsic alignment amplitude.
         a1h: Satellite one halo alignment amplitude.
         b: Satellite shear radial power law slope.
+        eta_ia: Central alignment redshift evolution index.
+        eta_1h: Satellite alignment redshift evolution index.
+        z_pivot: Pivot redshift for alignment amplitudes.
         k_1h: One halo transition scale.
         k_2h: Two halo damping scale.
         mass_def: Halo mass definition passed to CCL.
@@ -456,8 +492,18 @@ def make_ccl_halo_model_power_spectra(
         a_ia=a_ia,
         a1h=a1h,
         b=b,
+        eta_ia=eta_ia,
+        eta_1h=eta_1h,
+        z_pivot=z_pivot,
         mass_def=mass_def,
         use_linear_2h=use_linear_2h,
+    )
+
+    parameters = halo_model_ia_parameters(
+        1.0 / np.asarray(a) - 1.0,
+        a_ia=a_ia,
+        eta_ia=eta_ia,
+        z_pivot=z_pivot,
     )
 
     spectra = make_ccl_halo_model_windowed_power_spectra(
@@ -465,7 +511,7 @@ def make_ccl_halo_model_power_spectra(
         k=k,
         a=a,
         ia_power_spectra=components,
-        a_ia=a_ia,
+        a_ia=parameters["a_ia"],
         k_1h=k_1h,
         k_2h=k_2h,
     )

@@ -528,3 +528,102 @@ def test_halo_model_zero_satellite_alignment(
         spectra["gi_total"](k, a),
         spectra["gi_2h_c"](k, a),
     )
+
+
+@pytest.mark.parametrize(
+    ("eta_ia", "eta_1h"),
+    [(0.8, 0.0), (0.0, 1.2), (0.8, 1.2)],
+)
+def test_halo_model_redshift_evolution(
+    cosmo: ccl.Cosmology,
+    k: np.ndarray,
+    a: np.ndarray,
+    eta_ia: float,
+    eta_1h: float,
+) -> None:
+    """Tests that evolving halo spectra match fixed amplitudes at each redshift."""
+    a_ia = 1.5
+    a1h = 0.003
+    z_pivot = 0.6
+
+    evolving = make_ccl_halo_model_ia_power_spectra(
+        cosmo,
+        k=k,
+        a=a,
+        a_ia=a_ia,
+        a1h=a1h,
+        eta_ia=eta_ia,
+        eta_1h=eta_1h,
+        z_pivot=z_pivot,
+    )
+
+    evolving_public = ia_power_spectra(
+        cosmo,
+        "halo_model",
+        k=k,
+        a=a,
+        a_ia=a_ia,
+        a1h=a1h,
+        eta_ia=eta_ia,
+        eta_1h=eta_1h,
+        z_pivot=z_pivot,
+    )
+
+    for aa in a[[0, a.size // 2, -1]]:
+        ratio = 1.0 / (aa * (1.0 + z_pivot))
+        central = a_ia * ratio**eta_ia
+        satellite = a1h * ratio**eta_1h
+
+        fixed = make_ccl_halo_model_ia_power_spectra(
+            cosmo,
+            k=k,
+            a=a,
+            a_ia=central,
+            a1h=satellite,
+        )
+
+        for name in evolving:
+            np.testing.assert_allclose(
+                evolving[name](k, aa),
+                fixed[name](k, aa),
+                rtol=1e-6,
+                atol=1e-12,
+                err_msg=name,
+            )
+
+        fixed_windowed = make_ccl_halo_model_windowed_power_spectra(
+            cosmo,
+            k=k,
+            a=a,
+            ia_power_spectra=fixed,
+            a_ia=central,
+        )
+
+        for name, component in (
+            ("matter_intrinsic", "gi"),
+            ("intrinsic_intrinsic", "ii"),
+        ):
+            np.testing.assert_allclose(
+                evolving_public[name](k, aa),
+                fixed_windowed[component](k, aa),
+                rtol=1e-6,
+                atol=1e-12,
+                err_msg=name,
+            )
+
+
+@pytest.mark.parametrize(
+    ("k", "a"),
+    [
+        ([], [0.5, 1.0]),
+        ([0.1, 1.0], []),
+    ],
+)
+def test_halo_model_rejects_empty_grids(
+    cosmo: ccl.Cosmology,
+    k: list[float],
+    a: list[float],
+) -> None:
+    """Tests that halo model spectra reject empty calculation grids."""
+    with pytest.raises(ValueError, match="nonempty"):
+        make_ccl_halo_model_ia_power_spectra(cosmo, k=k, a=a)
