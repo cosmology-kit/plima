@@ -36,10 +36,9 @@ def matter_inputs(
         Matter power in Mpc cubed, normalized growth factor, and
         present day matter density fraction.
     """
-    growth = np.array([
-        cosmo.scale_independent_growth_factor(float(zz))
-        for zz in z
-    ])
+    growth = np.array(
+        [cosmo.scale_independent_growth_factor(float(zz)) for zz in z]
+    )
 
     k_grid = np.broadcast_to(k, (z.size, k.size)).copy()
 

@@ -17,10 +17,12 @@ from __future__ import annotations
 
 from typing import Any
 
+import numpy as np
 import pyccl as ccl
 import pyccl.nl_pt as pt
 from numpy.typing import ArrayLike
 
+from plima.backends.alignment import alignment_grid
 from plima.models.tatt import tatt_normalized_coefficients, unity_ia_bias
 from plima.utils.constants import C1_RHO_CRITICAL, DEFAULT_PIVOT_REDSHIFT
 from plima.utils.converters import redshift_to_scale_factor
@@ -138,9 +140,10 @@ def make_ccl_ia_only_wl_tracer(
 
 
 def make_ccl_tatt_power_spectra(
-    cosmo,
-    z: ArrayLike,
+    cosmo: ccl.Cosmology,
     *,
+    k: ArrayLike,
+    z: ArrayLike,
     a1: float = 1.0,
     a2: float = 0.0,
     a1delta: float = 0.0,
@@ -160,7 +163,8 @@ def make_ccl_tatt_power_spectra(
 
     Args:
         cosmo: CCL cosmology object.
-        z: Redshift values used for IA bias sampling.
+        k: Increasing wavenumbers in inverse Mpc.
+        z: Increasing redshift values.
         a1: Linear tidal alignment amplitude at the pivot redshift.
         a2: Quadratic tidal torquing amplitude at the pivot redshift.
         a1delta: Source density weighting amplitude at the pivot redshift.
@@ -182,8 +186,12 @@ def make_ccl_tatt_power_spectra(
         Matter intrinsic and intrinsic intrinsic power spectra,
         including the optional B mode auto spectrum.
     """
-    z = as_finite_float_array(z, name="z")
-    validate_greater_than(z, threshold=-1.0, name="z")
+    k, z = alignment_grid(k, z)
+
+    if k.size < 4 or z.size < 4:
+        raise ValueError("CCL requires at least four points per grid.")
+
+    a = redshift_to_scale_factor(z[::-1])
 
     scale_factor = redshift_to_scale_factor(z)
     growth_factor = ccl.growth_factor(cosmo, scale_factor)
@@ -235,4 +243,27 @@ def make_ccl_tatt_power_spectra(
             ia_tracer, tracer2=ia_tracer, return_ia_bb=True
         )
 
-    return spectra
+    result = {}
+    lk = np.log(k)
+
+    for name, spectrum in spectra.items():
+        native_a, native_lk, _ = spectrum.get_spline_arrays()
+
+        if (
+            lk[0] < native_lk[0] - 1e-10
+            or lk[-1] > native_lk[-1] + 1e-10
+            or a[0] < native_a[0] - 1e-10
+            or a[-1] > native_a[-1] + 1e-10
+        ):
+            raise ValueError(
+                "Requested grid lies outside the TATT power range."
+            )
+
+        result[name] = ccl.Pk2D(
+            a_arr=a,
+            lk_arr=lk,
+            pk_arr=spectrum(k, a),
+            is_logp=False,
+        )
+
+    return result

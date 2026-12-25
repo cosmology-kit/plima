@@ -39,7 +39,7 @@ class FakeEulerianPTCalculator:
         self.updated_cosmo = cosmo
 
     def get_biased_pk2d(self, tracer1, *, tracer2, return_ia_bb=False):
-        """Returns fake Pk2D labels and records the requested tracer pair."""
+        """Returns constant Pk2D spectra and records the tracer pair."""
         call = {
             "tracer1": tracer1,
             "tracer2": tracer2,
@@ -48,12 +48,21 @@ class FakeEulerianPTCalculator:
         self.calls.append(call)
 
         if return_ia_bb:
-            return "pk_bb"
+            value = 3.0
+        elif isinstance(tracer1, FakePTMatterTracer):
+            value = -1.0
+        else:
+            value = 2.0
 
-        if isinstance(tracer1, FakePTMatterTracer):
-            return "pk_mi"
+        a = np.linspace(0.25, 1.0, 16)
+        lk = np.linspace(np.log(1e-4), np.log(1e2), 32)
 
-        return "pk_ii"
+        return ccl.Pk2D(
+            a_arr=a,
+            lk_arr=lk,
+            pk_arr=np.full((a.size, lk.size), value),
+            is_logp=False,
+        )
 
 
 class FakeWeakLensingTracer:
@@ -166,7 +175,11 @@ def test_make_ccl_tatt_power_spectra_rejects_invalid_redshift() -> None:
     cosmo = {"Omega_m": 0.3}
 
     with pytest.raises(ValueError, match="z"):
-        ccl_tatt.make_ccl_tatt_power_spectra(cosmo, [-1.0, 0.5])
+        ccl_tatt.make_ccl_tatt_power_spectra(
+            cosmo,
+            k=np.geomspace(1e-3, 10, 32),
+            z=[-1.0, 0.0, 0.5, 1.0],
+        )
 
 
 def test_make_ccl_tatt_pt_tracer_matches_tatt_amplitudes(monkeypatch) -> None:
@@ -268,16 +281,20 @@ def test_tatt_power_spectra(
 
     monkeypatch.setattr(ccl_tatt.pt, "EulerianPTCalculator", make_calculator)
 
+    k = np.geomspace(1e-3, 10, 32)
+    z = np.linspace(0.0, 0.5, 16)
+
     def growth_factor(cosmo, a):
-        np.testing.assert_allclose(a, [1.0, 2.0 / 3.0])
-        return np.array([1.0, 0.8])
+        np.testing.assert_allclose(a, 1.0 / (1.0 + z))
+        return np.linspace(1.0, 0.8, z.size)
 
     monkeypatch.setattr(ccl_tatt.ccl, "growth_factor", growth_factor)
 
     cosmo = {"Omega_m": 0.3}
     spectra = ccl_tatt.make_ccl_tatt_power_spectra(
         cosmo,
-        [0.0, 0.5],
+        k=k,
+        z=z,
         a1=1.0,
         a2=0.5,
         a1delta=0.2,
@@ -287,14 +304,26 @@ def test_tatt_power_spectra(
     )
 
     expected = {
-        "matter_intrinsic": "pk_mi",
-        "intrinsic_intrinsic": "pk_ii",
+        "matter_intrinsic": -1.0,
+        "intrinsic_intrinsic": 2.0,
     }
 
     if return_ia_bb:
-        expected["intrinsic_intrinsic_bb"] = "pk_bb"
+        expected["intrinsic_intrinsic_bb"] = 3.0
 
-    assert spectra == expected
+    assert set(spectra) == set(expected)
+
+    a = 1.0 / (1.0 + z[::-1])
+
+    for name, value in expected.items():
+        spectrum = spectra[name]
+        assert isinstance(spectrum, ccl.Pk2D)
+
+        native_a, native_lk, _ = spectrum.get_spline_arrays()
+
+        np.testing.assert_allclose(native_a, a)
+        np.testing.assert_allclose(native_lk, np.log(k))
+        np.testing.assert_allclose(spectrum(k, a), value)
     assert calculator.updated_cosmo is cosmo
     assert len(calculator.calls) == 2 + int(return_ia_bb)
 

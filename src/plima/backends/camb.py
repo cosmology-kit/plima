@@ -42,8 +42,7 @@ def matter_inputs(
         raise ValueError("growth_k must be finite and positive.")
 
     omega_m = sum(
-        cosmo.get_Omega(component)
-        for component in ("cdm", "baryon", "nu")
+        cosmo.get_Omega(component) for component in ("cdm", "baryon", "nu")
     )
 
     growth_z = np.union1d(0.0, z)

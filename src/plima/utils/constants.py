@@ -10,8 +10,7 @@ C1 = 5.0e-14
 """Historical linear-alignment normalization in h^-2 M_sun^-1 Mpc^3."""
 
 RHO_CRITICAL_H2 = (
-    3.0 * (100.0 * u.km / u.s / u.Mpc)**2
-    / (8.0 * np.pi * const.G)
+    3.0 * (100.0 * u.km / u.s / u.Mpc) ** 2 / (8.0 * np.pi * const.G)
 ).to_value(u.Msun / u.Mpc**3)
 """Critical density today in h^2 M_sun Mpc^-3."""
 

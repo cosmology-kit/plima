@@ -72,12 +72,8 @@ def alignment_power_spectra(
     Returns:
         Matter intrinsic and intrinsic intrinsic power spectrum arrays.
     """
-    matter_power = as_finite_float_array(
-        matter_power, name="matter_power"
-    )
-    growth_factor = as_finite_float_array(
-        growth_factor, name="growth_factor"
-    )
+    matter_power = as_finite_float_array(matter_power, name="matter_power")
+    growth_factor = as_finite_float_array(growth_factor, name="growth_factor")
     amplitude = as_finite_float_array(amplitude, name="amplitude")
 
     validate_non_negative(matter_power, name="matter_power")
@@ -128,8 +124,14 @@ def resolve_alignment_model(
     model = model.strip().lower()
 
     if model not in (
-        "la", "la_z", "la_m", "la_lf",
-        "nla", "nla_z", "nla_m", "nla_lf",
+        "la",
+        "la_z",
+        "la_m",
+        "la_lf",
+        "nla",
+        "nla_z",
+        "nla_m",
+        "nla_lf",
     ):
         raise ValueError(f"Unsupported alignment model {model!r}.")
 
