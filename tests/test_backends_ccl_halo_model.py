@@ -13,7 +13,7 @@ from plima.backends.ccl.halo_model import (
     _evaluate_pk2d_grid,
     _pk2d_from_array,
     _power_grid,
-    halo_model_nla_prefactor,
+    halo_model_central_response,
     make_ccl_halo_model_ia_power_spectra,
     make_ccl_halo_model_power_spectra,
     make_ccl_halo_model_windowed_power_spectra,
@@ -70,15 +70,15 @@ def dummy_ia_power_spectra(
     }
 
 
-def test_halo_model_nla_prefactor_matches_expected_formula(
+def test_halo_model_central_response_matches_expected_formula(
     cosmo: ccl.Cosmology,
     a: np.ndarray,
 ) -> None:
-    """Tests that the NLA prefactor matches the expected CCL formula."""
+    """Tests that the central alignment response matches the expected CCL formula."""
     a_ia = 2.5
     c1_rho_critical = 0.02
 
-    prefactor = halo_model_nla_prefactor(
+    response = halo_model_central_response(
         cosmo,
         a,
         a_ia=a_ia,
@@ -86,24 +86,24 @@ def test_halo_model_nla_prefactor_matches_expected_formula(
     )
 
     expected = (
-        a_ia * c1_rho_critical * cosmo["Omega_m"] / cosmo.growth_factor(a)
+        -a_ia * c1_rho_critical * cosmo["Omega_m"] / cosmo.growth_factor(a)
     )
 
-    np.testing.assert_allclose(prefactor, expected)
-    assert prefactor.dtype == np.float64
-    assert prefactor.shape == a.shape
+    np.testing.assert_allclose(response, expected)
+    assert response.dtype == np.float64
+    assert response.shape == a.shape
 
 
-def test_halo_model_nla_prefactor_uses_default_normalization(
+def test_halo_model_central_response_uses_default_normalization(
     cosmo: ccl.Cosmology,
     a: np.ndarray,
 ) -> None:
-    """Tests that the NLA prefactor uses the shared default normalization."""
-    prefactor = halo_model_nla_prefactor(cosmo, a)
+    """Tests that the central alignment response uses the shared default normalization."""
+    response = halo_model_central_response(cosmo, a)
 
-    expected = C1_RHO_CRITICAL * cosmo["Omega_m"] / cosmo.growth_factor(a)
+    expected = -C1_RHO_CRITICAL * cosmo["Omega_m"] / cosmo.growth_factor(a)
 
-    np.testing.assert_allclose(prefactor, expected)
+    np.testing.assert_allclose(response, expected)
 
 
 def test_pk2d_from_array_evaluates_input_grid(
@@ -269,22 +269,60 @@ def test_make_ccl_halo_model_windowed_power_spectra_returns_expected_keys(
         assert np.all(np.isfinite(values))
 
 
-def test_make_ccl_halo_model_windowed_power_spectra_uses_default_scales(
+@pytest.mark.parametrize(
+    ("k_1h", "k_2h"),
+    [(None, None), (2.0, 5.0)],
+)
+def test_make_ccl_halo_model_windowed_power_spectra_uses_scales(
     cosmo: ccl.Cosmology,
     k: np.ndarray,
     a: np.ndarray,
     dummy_ia_power_spectra: dict[str, ccl.Pk2D],
+    k_1h: float | None,
+    k_2h: float | None,
 ) -> None:
-    """Tests that windowed halo model IA spectra use default transition scales."""
+    """Tests that windowed spectra use the specified transition scales."""
     spectra = make_ccl_halo_model_windowed_power_spectra(
         cosmo,
         k=k,
         a=a,
         ia_power_spectra=dummy_ia_power_spectra,
+        k_1h=k_1h,
+        k_2h=k_2h,
     )
 
-    assert "ii" in spectra
-    assert "gi" in spectra
+    scale_1h = 4.0 * cosmo["h"] if k_1h is None else k_1h
+    scale_2h = 6.0 * cosmo["h"] if k_2h is None else k_2h
+
+    w1 = -np.expm1(-(k / scale_1h)**2)
+    w2 = np.exp(-(k / scale_2h)**2)
+
+    fc = (
+        -C1_RHO_CRITICAL * cosmo["Omega_m"] / cosmo.growth_factor(a)
+    )[:, None]
+
+    pm = cosmo.nonlin_matter_power(k, a)
+
+    gi_1h = dummy_ia_power_spectra["gi_1h_s"](k, a) * w1
+    ii_1h = dummy_ia_power_spectra["ii_1h_ss"](k, a) * w1
+
+    expected = {
+        "gi_1h": gi_1h,
+        "ii_1h": ii_1h,
+        "gi_nla": fc * pm * w2,
+        "ii_nla": fc**2 * pm * w2,
+        "gi": fc * pm * w2 + gi_1h,
+        "ii": fc**2 * pm * w2 + ii_1h,
+    }
+
+    for name, values in expected.items():
+        np.testing.assert_allclose(
+            spectra[name](k, a),
+            values,
+            rtol=1e-6,
+            atol=1e-12,
+            err_msg=name,
+        )
 
 
 def test_make_ccl_halo_model_windowed_power_spectra_requires_one_halo_terms(
@@ -408,20 +446,20 @@ def test_pk2d_from_array_rejects_nonfinite_values(
         _pk2d_from_array(k=k, a=a, pk=pk)
 
 
-def test_halo_model_nla_prefactor_rejects_scalar_scale_factor(
+def test_halo_model_central_response_rejects_scalar_scale_factor(
     cosmo: ccl.Cosmology,
 ) -> None:
-    """Tests that the NLA prefactor rejects scalar scale factors."""
+    """Tests that the central alignment response rejects scalar scale factors."""
     with pytest.raises(ValueError, match="a"):
-        halo_model_nla_prefactor(cosmo, 0.5)
+        halo_model_central_response(cosmo, 0.5)
 
 
-def test_halo_model_nla_prefactor_rejects_multidimensional_scale_factor(
+def test_halo_model_central_response_rejects_multidimensional_scale_factor(
     cosmo: ccl.Cosmology,
 ) -> None:
-    """Tests that the NLA prefactor rejects multidimensional scale factors."""
+    """Tests that the central alignment response rejects multidimensional scale factors."""
     with pytest.raises(ValueError, match="a must be one dimensional."):
-        halo_model_nla_prefactor(cosmo, np.array([[0.5, 1.0]]))
+        halo_model_central_response(cosmo, np.array([[0.5, 1.0]]))
 
 
 @pytest.mark.parametrize(
@@ -487,29 +525,75 @@ def test_halo_model_power_spectra_interface(
 def test_halo_model_ii_two_halo_consistency(
     cosmo: ccl.Cosmology, k: np.ndarray, a: np.ndarray
 ) -> None:
-    """Tests that central and satellite two halo terms are consistent."""
+    """Tests that signed central and satellite two halo terms are consistent."""
     spectra = make_ccl_halo_model_ia_power_spectra(cosmo, k=k, a=a)
 
-    cc = spectra["ii_2h_cc"](k, a)
-    ss = spectra["ii_2h_ss"](k, a)
-    cs = spectra["ii_2h_cs"](k, a)
-    one_halo = spectra["ii_1h_ss"](k, a)
-    total = spectra["ii_total"](k, a)
+    mass_def = ccl.halos.MassDef200m
+    concentration = ccl.halos.ConcentrationDuffy08(mass_def=mass_def)
 
-    np.testing.assert_allclose(cs**2, cc * ss, rtol=1e-6, atol=1e-20)
-    np.testing.assert_allclose(
-        total,
-        one_halo + cc + 2 * cs + ss,
-        rtol=1e-6,
-        atol=1e-12,
+    hmc = ccl.halos.HMCalculator(
+        mass_function=ccl.halos.MassFuncTinker10(mass_def=mass_def),
+        halo_bias=ccl.halos.HaloBiasTinker10(mass_def=mass_def),
     )
 
+    satellite = ccl.halos.SatelliteShearHOD(
+        mass_def=mass_def,
+        concentration=concentration,
+        a1h=0.001,
+        b=-2.0,
+    )
 
+    matter = ccl.halos.HaloProfileNFW(
+        mass_def=mass_def,
+        concentration=concentration,
+    )
+
+    bs = ccl.halos.halomod_bias_1pt(cosmo, hmc, k, a, satellite)
+    bm = ccl.halos.halomod_bias_1pt(cosmo, hmc, k, a, matter)
+
+    fc = (
+        -C1_RHO_CRITICAL * cosmo["Omega_m"] / cosmo.growth_factor(a)
+    )[:, None]
+
+    pm = cosmo.linear_matter_power(k, a)
+
+    assert np.all(bs[:, 0] < 0.0)
+
+    expected = {
+        "ii_2h_cc": fc**2 * pm,
+        "ii_2h_cs": fc * bs * pm,
+        "ii_2h_ss": bs**2 * pm,
+        "gi_2h_c": fc * pm,
+        "gi_2h_s": bm * bs * pm,
+        "ii_total": spectra["ii_1h_ss"](k, a) + (fc + bs)**2 * pm,
+        "gi_total": spectra["gi_1h_s"](k, a) + (fc + bm * bs) * pm,
+    }
+
+    for name, values in expected.items():
+        np.testing.assert_allclose(
+            spectra[name](k, a),
+            values,
+            rtol=1e-6,
+            atol=1e-12,
+            err_msg=name,
+        )
+
+
+@pytest.mark.parametrize("use_linear_2h", [True, False])
 def test_halo_model_zero_satellite_alignment(
-    cosmo: ccl.Cosmology, k: np.ndarray, a: np.ndarray
+    cosmo: ccl.Cosmology,
+    k: np.ndarray,
+    a: np.ndarray,
+    use_linear_2h: bool,
 ) -> None:
-    """Tests that zero satellite alignment removes satellite contributions."""
-    spectra = make_ccl_halo_model_ia_power_spectra(cosmo, k=k, a=a, a1h=0.0)
+    """Tests that zero satellite alignment recovers central-only spectra."""
+    spectra = make_ccl_halo_model_ia_power_spectra(
+        cosmo,
+        k=k,
+        a=a,
+        a1h=0.0,
+        use_linear_2h=use_linear_2h,
+    )
 
     for name in (
         "ii_1h_ss",
@@ -520,13 +604,28 @@ def test_halo_model_zero_satellite_alignment(
     ):
         np.testing.assert_allclose(spectra[name](k, a), 0.0, atol=1e-15)
 
+    fc = (
+        -C1_RHO_CRITICAL * cosmo["Omega_m"] / cosmo.growth_factor(a)
+    )[:, None]
+
+    pm = (
+        cosmo.linear_matter_power(k, a)
+        if use_linear_2h
+        else cosmo.nonlin_matter_power(k, a)
+    )
+
     np.testing.assert_allclose(
         spectra["ii_total"](k, a),
-        spectra["ii_2h_cc"](k, a),
+        fc**2 * pm,
+        rtol=1e-6,
+        atol=1e-12,
     )
+
     np.testing.assert_allclose(
         spectra["gi_total"](k, a),
-        spectra["gi_2h_c"](k, a),
+        fc * pm,
+        rtol=1e-6,
+        atol=1e-12,
     )
 
 

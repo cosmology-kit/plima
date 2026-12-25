@@ -8,7 +8,6 @@ from numpy.typing import ArrayLike
 
 from plima.backends.ccl.spectrum_registry import register_ia_spectra
 from plima.models.alignment import alignment_response
-from plima.utils.constants import C1
 from plima.utils.validators import as_finite_float_array
 
 
@@ -54,7 +53,6 @@ def make_ccl_alignment_power_spectra(
         cosmo.growth_factor(a),
         cosmo["Omega_m"],
         amplitude=np.interp(1.0 / a - 1.0, z, amplitude),
-        c1_rho_critical=C1 * ccl.physical_constants.RHO_CRITICAL,
     )
 
     return {
