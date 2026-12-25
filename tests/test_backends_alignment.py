@@ -107,7 +107,8 @@ def test_invalid_spectrum_inputs(
 
 @pytest.mark.parametrize("family", ["la", "nla"])
 @pytest.mark.parametrize(
-    "suffix", ["", "_z", "_m", "_lumfunc", "_z_powlaw", "_lum", "_lum_broken"]
+    "suffix",
+    ["", "_z", "_m", "_m_z", "_lumfunc", "_z_powlaw", "_lum", "_lum_broken"],
 )
 def test_resolve_alignment_model(family: str, suffix: str) -> None:
     """Tests that alignment models select the correct matter power."""
@@ -204,6 +205,28 @@ def test_resolve_alignment_lum_broken(family: str) -> None:
     )
 
     expected = 1.5 * np.array([1.0, 1.0, 4.0]) * (1.0 + z) / 1.62
+
+    assert nonlinear == (family == "nla")
+    np.testing.assert_allclose(amplitude, expected)
+
+
+@pytest.mark.parametrize("family", ["la", "nla"])
+def test_resolve_alignment_mass_z(family: str) -> None:
+    """Tests that evolving mass models resolve physical inputs."""
+    z = np.array([0.0, 0.5, 1.0])
+    ratio = np.array([0.5, 1.0, 2.0])
+
+    nonlinear, amplitude = resolve_alignment_model(
+        family + "_m_z",
+        z,
+        halo_mass=10**13.5 * ratio,
+        alpha0=1.5,
+        alpha1=0.8,
+        beta0=0.7,
+        beta1=-0.2,
+    )
+
+    expected = (1.5 + 0.8 * z) * ratio ** (0.7 - 0.2 * z)
 
     assert nonlinear == (family == "nla")
     np.testing.assert_allclose(amplitude, expected)

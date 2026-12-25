@@ -600,3 +600,51 @@ def test_alignment_lum_invalid_inputs(
 
     with pytest.raises(ValueError, match=name):
         ia_lum_amp(**parameters)
+
+
+def test_mass_default_red_frac() -> None:
+    """Tests that the default red fraction represents a pure population."""
+    actual = ia_mass_amp(
+        a_ia=2.0,
+        halo_mass=2.0 * DEFAULT_PIVOT_HALO_MASS,
+        beta=1.0,
+    )
+
+    np.testing.assert_allclose(actual, 4.0)
+
+
+def test_mass_array_parameters() -> None:
+    """Tests that mass amplitudes and slopes support array inputs."""
+    actual = ia_mass_amp(
+        a_ia=[1.0, 2.0, 3.0],
+        halo_mass=2.0 * DEFAULT_PIVOT_HALO_MASS,
+        beta=[0.0, 1.0, 2.0],
+    )
+
+    np.testing.assert_allclose(actual, [1.0, 4.0, 12.0])
+
+
+@pytest.mark.parametrize(
+    "name,value",
+    [
+        ("a_ia", np.nan),
+        ("a_ia", np.inf),
+        ("beta", np.nan),
+        ("beta", np.inf),
+    ],
+)
+def test_mass_nonfinite_parameters(
+    name: str,
+    value: float,
+) -> None:
+    """Tests that nonfinite mass model parameters are rejected."""
+    kwargs = {
+        "a_ia": 1.5,
+        "halo_mass": DEFAULT_PIVOT_HALO_MASS,
+        "beta": 1.0,
+    }
+
+    kwargs[name] = value
+
+    with pytest.raises(ValueError, match=name):
+        ia_mass_amp(**kwargs)

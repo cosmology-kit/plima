@@ -41,6 +41,7 @@ __all__ = [
     "ia_amp",
     "ia_const_amp",
     "ia_mass_amp",
+    "ia_mass_z_amp",
     "ia_lum_amp",
     "ia_lum_broken_amp",
     "ia_z_amp",
@@ -214,19 +215,19 @@ def ia_lum_amp(
 @register_ia_model("nla_m", family="nla")
 def ia_mass_amp(
     *,
-    a_ia: float,
-    red_frac: ArrayLike,
+    a_ia: ArrayLike,
+    red_frac: ArrayLike = 1.0,
     halo_mass: ArrayLike,
-    beta: float,
+    beta: ArrayLike,
     pivot_halo_mass: float = DEFAULT_PIVOT_HALO_MASS,
 ) -> NDArray[np.float64]:
     """Return a galaxy type and halo mass dependent IA amplitude.
 
     Args:
-        a_ia: Overall intrinsic alignment amplitude.
-        red_frac: Red galaxy fraction for each sample, bin, or object.
+        a_ia: Intrinsic alignment amplitude at the pivot mass.
+        red_frac: Red galaxy fraction. Defaults to a pure red population.
         halo_mass: Halo mass values.
-        beta: Power law dependence of the IA amplitude on halo mass.
+        beta: Halo mass power-law exponent, scalar or array.
         pivot_halo_mass: Pivot halo mass used to normalize the mass scaling.
             Defaults to the pivot halo mass used in arXiv:2409.15416 and arXiv:2503.19441.
 
@@ -238,6 +239,9 @@ def ia_mass_amp(
         ValueError: If any halo mass value is not positive.
         ValueError: If ``pivot_halo_mass`` is not positive.
     """
+    a_ia = as_finite_float_array(a_ia, name="a_ia")
+    beta = as_finite_float_array(beta, name="beta")
+
     validate_positive(pivot_halo_mass, name="pivot_halo_mass")
 
     red_frac = as_finite_float_array(red_frac, name="red_frac")
@@ -247,6 +251,75 @@ def ia_mass_amp(
     validate_positive(halo_mass, name="halo_mass")
 
     return a_ia * red_frac * (halo_mass / pivot_halo_mass) ** beta
+
+
+@register_ia_model("la_m_z", family="la")
+@register_ia_model("nla_m_z", family="nla")
+def ia_mass_z_amp(
+    z: ArrayLike | None = None,
+    *,
+    a: ArrayLike | None = None,
+    halo_mass: ArrayLike,
+    alpha0: float,
+    beta0: float,
+    alpha1: float = 0.0,
+    alpha2: float = 0.0,
+    beta1: float = 0.0,
+    beta2: float = 0.0,
+    red_frac: ArrayLike = 1.0,
+    pivot_halo_mass: float = DEFAULT_PIVOT_HALO_MASS,
+) -> NDArray[np.float64]:
+    """Evaluate a halo mass and redshift dependent IA amplitude.
+
+    Follows the functional form of Herle et al. (2026),
+    arXiv:2607.00785, equations 12-14. The normalization and
+    mass exponent evolve quadratically with redshift.
+
+    The published calibration applies to central LRGs with
+    halo masses of approximately 1e13 to 3e14 solar masses
+    and redshifts up to 1.5.
+
+    Args:
+        z: Redshift values.
+        a: Scale factor values supplied instead of z.
+        halo_mass: Halo mass values.
+        alpha0: Constant amplitude coefficient.
+        beta0: Constant mass exponent coefficient.
+        alpha1: Linear redshift amplitude coefficient.
+        alpha2: Quadratic redshift amplitude coefficient.
+        beta1: Linear redshift mass exponent coefficient.
+        beta2: Quadratic redshift mass exponent coefficient.
+        red_frac: Red galaxy fraction.
+        pivot_halo_mass: Pivot halo mass.
+
+    Returns:
+        Halo mass and redshift dependent alignment amplitudes.
+
+    Raises:
+        ValueError: If coordinates or model parameters are invalid.
+    """
+    z = resolve_z(z, a=a)
+
+    for name, value in (
+        ("alpha0", alpha0),
+        ("alpha1", alpha1),
+        ("alpha2", alpha2),
+        ("beta0", beta0),
+        ("beta1", beta1),
+        ("beta2", beta2),
+    ):
+        validate_finite(value, name=name)
+
+    amplitude = alpha0 + z * (alpha1 + alpha2 * z)
+    beta = beta0 + z * (beta1 + beta2 * z)
+
+    return ia_mass_amp(
+        a_ia=amplitude,
+        halo_mass=halo_mass,
+        beta=beta,
+        red_frac=red_frac,
+        pivot_halo_mass=pivot_halo_mass,
+    )
 
 
 @register_ia_model("la_lum_broken", family="la")
