@@ -723,3 +723,109 @@ def test_halo_model_rejects_reserved_hod_parameters(
             a=a,
             hod_kwargs={name: None},
         )
+
+
+@pytest.mark.parametrize("use_linear_2h", [True, False])
+def test_halo_model_full_prescription(
+    cosmo: ccl.Cosmology,
+    k: np.ndarray,
+    a: np.ndarray,
+    use_linear_2h: bool,
+) -> None:
+    """Tests that the full prescription returns total halo model spectra."""
+    components = make_ccl_halo_model_ia_power_spectra(
+        cosmo,
+        k=k,
+        a=a,
+        use_linear_2h=use_linear_2h,
+    )
+
+    spectra = ia_power_spectra(
+        cosmo,
+        "halo_model",
+        k=k,
+        a=a,
+        prescription="full",
+        use_linear_2h=use_linear_2h,
+    )
+
+    for name, component in (
+        ("matter_intrinsic", "gi_total"),
+        ("intrinsic_intrinsic", "ii_total"),
+    ):
+        np.testing.assert_allclose(
+            spectra[name](k, a),
+            components[component](k, a),
+        )
+
+
+def test_halo_model_one_halo_only(
+    cosmo: ccl.Cosmology,
+    k: np.ndarray,
+    a: np.ndarray,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Tests that the one halo calculation skips two halo integrals."""
+    original = ccl.halos.halomod_power_spectrum
+
+    def one_halo_only(*args: Any, **kwargs: Any) -> np.ndarray:
+        assert kwargs.get("get_2h") is False
+        return original(*args, **kwargs)
+
+    def unexpected_bias(*args: Any, **kwargs: Any) -> None:
+        pytest.fail("Two halo bias integral should not be evaluated.")
+
+    monkeypatch.setattr(ccl.halos, "halomod_power_spectrum", one_halo_only)
+    monkeypatch.setattr(ccl.halos, "halomod_bias_1pt", unexpected_bias)
+
+    components = make_ccl_halo_model_ia_power_spectra(
+        cosmo, k=k, a=a, include_2h=False
+    )
+
+    assert set(components) == {"ii_1h_ss", "gi_1h_s"}
+
+    spectra = ia_power_spectra(
+        cosmo,
+        "halo_model",
+        k=k,
+        a=a,
+        prescription="windowed",
+    )
+
+    for spectrum in spectra.values():
+        assert np.all(np.isfinite(spectrum(k, a)))
+
+
+def test_halo_model_rejects_invalid_prescription(
+    cosmo: ccl.Cosmology,
+    k: np.ndarray,
+    a: np.ndarray,
+) -> None:
+    """Tests that unsupported halo model prescriptions are rejected."""
+    with pytest.raises(ValueError, match="prescription"):
+        ia_power_spectra(
+            cosmo,
+            "halo_model",
+            k=k,
+            a=a,
+            prescription="invalid",
+        )
+
+
+@pytest.mark.parametrize("name", ["k_1h", "k_2h"])
+def test_halo_model_full_rejects_windowing_scales(
+    cosmo: ccl.Cosmology,
+    k: np.ndarray,
+    a: np.ndarray,
+    name: str,
+) -> None:
+    """Tests that the full prescription rejects windowing scales."""
+    with pytest.raises(ValueError, match="Windowing scales"):
+        ia_power_spectra(
+            cosmo,
+            "halo_model",
+            k=k,
+            a=a,
+            prescription="full",
+            **{name: 2.0},
+        )

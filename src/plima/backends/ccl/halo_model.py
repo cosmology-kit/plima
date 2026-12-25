@@ -147,6 +147,7 @@ def make_ccl_halo_model_ia_power_spectra(
     concentration: ccl.halos.Concentration | None = None,
     hod_kwargs: dict[str, Any] | None = None,
     use_linear_2h: bool = True,
+    include_2h: bool = True,
 ) -> dict[str, Any]:
     """Return CCL halo model IA power spectrum components.
 
@@ -166,6 +167,7 @@ def make_ccl_halo_model_ia_power_spectra(
         concentration: Optional CCL concentration relation.
         hod_kwargs: Additional keyword arguments for SatelliteShearHOD.
         use_linear_2h: If True, use linear matter power for two halo terms.
+        include_2h: Whether to calculate explicit two halo contributions.
 
     Returns:
         Dictionary containing CCL ``Pk2D`` component spectra.
@@ -244,26 +246,6 @@ def make_ccl_halo_model_ia_power_spectra(
         fourier_analytic=True,
     )
 
-    c_ia = halo_model_nla_prefactor(cosmo, a, a_ia=parameters["a_ia"])
-
-    pk_matter = (
-        cosmo.get_linear_power() if use_linear_2h else cosmo.get_nonlin_power()
-    )
-    matter_power = pk_matter(k, a)
-
-    matter_power = _power_grid(
-        matter_power,
-        k=k,
-        a=a,
-        name="matter_power",
-    )
-
-    c_pk_lin = _pk2d_from_array(
-        k=k,
-        a=a,
-        pk=c_ia.reshape(-1, 1) * matter_power,
-    )
-
     satellite_amplitude = parameters["a1h"]
 
     def evaluate_satellite_integral(
@@ -303,6 +285,38 @@ def make_ccl_halo_model_ia_power_spectra(
         get_2h=False,
     )
 
+    gi_1h_s = satellite_power(
+        matter_profile,
+        prof2=satellite_shear,
+        get_2h=False,
+    )
+
+    if not include_2h:
+        return {
+            "ii_1h_ss": ii_1h_ss,
+            "gi_1h_s": gi_1h_s,
+        }
+
+    c_ia = halo_model_nla_prefactor(cosmo, a, a_ia=parameters["a_ia"])
+
+    pk_matter = (
+        cosmo.get_linear_power() if use_linear_2h else cosmo.get_nonlin_power()
+    )
+    matter_power = pk_matter(k, a)
+
+    matter_power = _power_grid(
+        matter_power,
+        k=k,
+        a=a,
+        name="matter_power",
+    )
+
+    c_pk_lin = _pk2d_from_array(
+        k=k,
+        a=a,
+        pk=c_ia.reshape(-1, 1) * matter_power,
+    )
+
     ii_2h_ss = satellite_power(
         satellite_shear,
         get_1h=False,
@@ -326,12 +340,6 @@ def make_ccl_halo_model_ia_power_spectra(
         k=k,
         a=a,
         pk=c_ia[:, None] ** 2 * matter_power,
-    )
-
-    gi_1h_s = satellite_power(
-        matter_profile,
-        prof2=satellite_shear,
-        get_2h=False,
     )
 
     gi_2h_s = satellite_power(
@@ -491,8 +499,9 @@ def make_ccl_halo_model_power_spectra(
     concentration: ccl.halos.Concentration | None = None,
     hod_kwargs: dict[str, Any] | None = None,
     use_linear_2h: bool = True,
+    prescription: str = "windowed",
 ) -> dict[str, ccl.Pk2D]:
-    """Return windowed halo model intrinsic alignment spectra.
+    """Return halo model intrinsic alignment power spectra.
 
     Args:
         cosmo: CCL cosmology object.
@@ -511,11 +520,21 @@ def make_ccl_halo_model_power_spectra(
         hmc: Optional CCL halo model calculator.
         concentration: Optional CCL concentration relation.
         hod_kwargs: Additional keyword arguments for SatelliteShearHOD.
-        use_linear_2h: If True, use linear matter power for two halo terms.
+        use_linear_2h: Whether to use linear matter power for the full
+            prescription.
+        prescription: Either ``full`` or ``windowed``.
 
     Returns:
         Matter intrinsic and intrinsic intrinsic power spectra.
     """
+    if prescription not in ("full", "windowed"):
+        msg = "prescription must be 'full' or 'windowed'."
+        raise ValueError(msg)
+
+    if prescription == "full" and (k_1h is not None or k_2h is not None):
+        msg = "Windowing scales require the windowed prescription."
+        raise ValueError(msg)
+
     components = make_ccl_halo_model_ia_power_spectra(
         cosmo,
         k=k,
@@ -531,7 +550,14 @@ def make_ccl_halo_model_power_spectra(
         concentration=concentration,
         hod_kwargs=hod_kwargs,
         use_linear_2h=use_linear_2h,
+        include_2h=prescription == "full",
     )
+
+    if prescription == "full":
+        return {
+            "matter_intrinsic": components["gi_total"],
+            "intrinsic_intrinsic": components["ii_total"],
+        }
 
     parameters = halo_model_ia_parameters(
         1.0 / np.asarray(a) - 1.0,
