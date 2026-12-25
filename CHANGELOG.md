@@ -2,7 +2,15 @@
 
 ## Unreleased
 
-- Add redshift power-law and luminosity-dependent LA and NLA models.
+- Add redshift power-law LA and NLA models.
+- Add luminosity and broken luminosity power-law alignment models.
+- Add redshift evolving halo mass alignment models.
+- Add composable galaxy population alignment models.
+- Require LFKit 1.2.0 or newer.
+- Make Binny an optional tomography dependency.
+- Delegate luminosity function averages and population fractions to LFKit.
+- Remove the redundant red fraction wrapper.
+- Add LFKit interoperability regression tests.
 - Simplify public model, amplitude and power spectrum function names.
 - Rename halo model modules and registry identifiers to halo.
 - Standardize luminosity function and red fraction terminology.
@@ -45,7 +53,6 @@
 - Unify intrinsic alignment models and power spectrum interfaces.
 - Simplify backend architecture and remove the spectrum registry.
 - Standardize wavenumber and redshift grids across backends.
-- Expose luminosity function red fractions.
 - Fix halo model dispatch and redshift evolution.
 - Add configurable halo model ingredients and HOD parameters.
 - Separate full and windowed halo model prescriptions.

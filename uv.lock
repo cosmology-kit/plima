@@ -1771,7 +1771,6 @@ dependencies = [
     { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
     { name = "py-lfkit" },
-    { name = "pybinny" },
     { name = "pyccl" },
     { name = "scipy", version = "1.17.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "scipy", version = "1.18.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
@@ -1798,6 +1797,9 @@ plot = [
     { name = "cmasher" },
     { name = "matplotlib" },
 ]
+tomography = [
+    { name = "pybinny" },
+]
 
 [package.metadata]
 requires-dist = [
@@ -1812,7 +1814,7 @@ requires-dist = [
     { name = "matplotlib", marker = "extra == 'plot'" },
     { name = "numpy", specifier = ">=1.23" },
     { name = "py-lfkit", specifier = ">=1.2.0" },
-    { name = "pybinny" },
+    { name = "pybinny", marker = "extra == 'tomography'" },
     { name = "pyccl" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=7" },
     { name = "pytest-cov", marker = "extra == 'dev'", specifier = ">=4" },
@@ -1825,7 +1827,7 @@ requires-dist = [
     { name = "tox", marker = "extra == 'dev'", specifier = ">=4.22" },
     { name = "tox", marker = "extra == 'docs'" },
 ]
-provides-extras = ["plot", "docs", "dev"]
+provides-extras = ["tomography", "plot", "docs", "dev"]
 
 [[package]]
 name = "pluggy"
