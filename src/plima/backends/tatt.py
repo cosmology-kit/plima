@@ -7,6 +7,7 @@ from typing import Any
 import numpy as np
 from fastpt import FASTPT
 from numpy.typing import ArrayLike
+from scipy.interpolate import CubicSpline
 
 from plima.backends.alignment import alignment_grid
 from plima.backends.camb import matter_inputs as camb_inputs
@@ -262,7 +263,7 @@ def tatt_grid(
     *,
     log10k_min: float = -4.0,
     log10k_max: float = 2.0,
-    nk_per_decade: int = 20,
+    nk_per_decade: int = 40,
 ) -> FloatArray:
     """Construct the internal logarithmic FAST-PT grid.
 
@@ -318,7 +319,7 @@ def interpolate_tatt_templates(
         raise ValueError("Requested grid lies outside the TATT power range.")
 
     return {
-        name: np.interp(np.log(k), np.log(k_pt), values)
+        name: CubicSpline(np.log(k_pt), values, extrapolate=False)(np.log(k))
         for name, values in templates.items()
     }
 
@@ -332,7 +333,7 @@ def make_tatt_power_spectra(
     nonlinear: bool = True,
     log10k_min: float = -4.0,
     log10k_max: float = 2.0,
-    nk_per_decade: int = 20,
+    nk_per_decade: int = 40,
     growth_k: float = 0.01,
     return_ia_bb: bool = False,
     **kwargs: Any,

@@ -7,6 +7,8 @@ import pytest
 
 from plima.backends.alignment import alignment_power_spectra
 from plima.backends.tatt import (
+    interpolate_tatt_templates,
+    make_tatt_power_spectra,
     tatt_power_spectra,
     tatt_templates,
 )
@@ -444,4 +446,115 @@ def test_tatt_invalid_templates(tatt_inputs, case):
             c1=-0.01,
             c2=0.02,
             cdelta=-0.005,
+        )
+
+
+def test_tatt_template_interpolation() -> None:
+    """Tests that cubic interpolation preserves signed cubic templates."""
+    k_pt = np.geomspace(1e-4, 100.0, 40)
+    k = np.geomspace(1e-4, 100.0, 257)
+
+    def polynomial(x: np.ndarray) -> np.ndarray:
+        return x**3 - 2.0 * x + 0.5
+
+    templates = {
+        "signed": polynomial(np.log(k_pt)),
+    }
+
+    result = interpolate_tatt_templates(k, k_pt, templates)
+
+    np.testing.assert_allclose(
+        result["signed"],
+        polynomial(np.log(k)),
+        rtol=1e-12,
+        atol=1e-12,
+    )
+
+    assert np.any(result["signed"] < 0.0)
+    assert np.any(result["signed"] > 0.0)
+
+
+@pytest.mark.parametrize("outside", [1e-5, 1e3])
+def test_tatt_template_interpolation_bounds(outside: float) -> None:
+    """Tests that interpolation outside the internal grid is rejected."""
+    k_pt = np.geomspace(1e-4, 100.0, 40)
+    k = np.sort([0.01, 0.1, outside])
+
+    with pytest.raises(ValueError, match="outside"):
+        interpolate_tatt_templates(
+            k,
+            k_pt,
+            {"template": np.ones_like(k_pt)},
+        )
+
+
+def test_tatt_template_interpolation_native_grid() -> None:
+    """Tests that interpolation reproduces native template samples."""
+    k = np.geomspace(1e-4, 100.0, 40)
+
+    templates = {
+        "positive": np.exp(-k),
+        "signed": np.sin(np.log(k)),
+        "zero": np.zeros_like(k),
+    }
+
+    result = interpolate_tatt_templates(k, k, templates)
+
+    assert set(result) == set(templates)
+
+    for name, expected in templates.items():
+        np.testing.assert_allclose(
+            result[name],
+            expected,
+            rtol=1e-12,
+            atol=1e-14,
+        )
+
+
+@pytest.mark.parametrize(
+    ("a1", "a2", "a1delta"),
+    [
+        (0.0, 0.8, 0.0),
+        (0.0, 0.0, 0.6),
+        (1.5, 0.8, 0.6),
+        (-1.5, 0.8, -0.6),
+    ],
+)
+def test_tatt_grid_convergence(
+    a1: float,
+    a2: float,
+    a1delta: float,
+) -> None:
+    """Tests that default TATT spectra converge with grid resolution."""
+    cosmo = ccl.CosmologyVanillaLCDM(
+        transfer_function="bbks",
+        matter_power_spectrum="halofit",
+    )
+
+    options = {
+        "k": np.geomspace(1e-3, 5.0, 257),
+        "z": np.linspace(0.0, 3.0, 37),
+        "a1": a1,
+        "a2": a2,
+        "a1delta": a1delta,
+        "return_ia_bb": True,
+    }
+
+    actual = make_tatt_power_spectra(cosmo, **options)
+
+    reference = make_tatt_power_spectra(
+        cosmo,
+        nk_per_decade=320,
+        **options,
+    )
+
+    for name, expected in reference.items():
+        scale = np.max(np.abs(expected))
+
+        np.testing.assert_allclose(
+            actual[name],
+            expected,
+            rtol=0.0,
+            atol=1e-5 * scale,
+            err_msg=name,
         )
