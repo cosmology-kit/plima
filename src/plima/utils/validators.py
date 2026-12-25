@@ -60,7 +60,10 @@ def as_finite_float_array(
         ValueError: If any value is not finite.
     """
     array = as_float_array(values, name=name)
-    validate_finite(array, name=name)
+
+    if not np.all(np.isfinite(array)):
+        msg = f"{name} must contain only finite values."
+        raise ValueError(msg)
 
     return array
 
@@ -79,11 +82,7 @@ def validate_finite(
     Raises:
         ValueError: If any value is NaN or infinite.
     """
-    array = as_float_array(values, name=name)
-
-    if not np.all(np.isfinite(array)):
-        msg = f"{name} must contain only finite values."
-        raise ValueError(msg)
+    as_finite_float_array(values, name=name)
 
 
 def validate_positive(

@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 from numpy.typing import ArrayLike
 
+from plima.utils.converters import scale_factor_to_redshift
 from plima.utils.types import FloatArray
 
 if TYPE_CHECKING:
@@ -191,7 +192,7 @@ def background_inputs(
     Returns:
         Background and growth dictionaries for CCL calculator mode.
     """
-    z = 1.0 / a - 1.0
+    z = scale_factor_to_redshift(a)
 
     background = {
         "a": a,

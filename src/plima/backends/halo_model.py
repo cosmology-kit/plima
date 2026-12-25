@@ -17,7 +17,10 @@ from plima.backends.ccl import (
 from plima.models.alignment import alignment_response
 from plima.models.model_registry import get_model, get_model_family
 from plima.utils.constants import C1_RHO_CRITICAL
-from plima.utils.converters import redshift_to_scale_factor
+from plima.utils.converters import (
+    redshift_to_scale_factor,
+    scale_factor_to_redshift,
+)
 from plima.utils.types import FloatArray
 from plima.utils.validators import (
     as_finite_float_array,
@@ -188,7 +191,7 @@ def _halo_parameters(
     if get_model_family(model) != "halo_model":
         raise ValueError(f"{model!r} is not a halo model.")
 
-    values = get_model(model)(1.0 / a - 1.0, **kwargs)
+    values = get_model(model)(scale_factor_to_redshift(a), **kwargs)
 
     parameters = {}
     for name in ("a_ia", "a1h", "b"):

@@ -9,7 +9,10 @@ import pyccl as ccl
 from numpy.typing import ArrayLike
 
 from plima.backends import camb, classy
-from plima.utils.converters import redshift_to_scale_factor
+from plima.utils.converters import (
+    redshift_to_scale_factor,
+    scale_factor_to_redshift,
+)
 from plima.utils.types import FloatArray
 from plima.utils.validators import (
     as_finite_float_array,
@@ -271,12 +274,12 @@ def make_cosmology_calculator(
     )
 
     a_power = np.geomspace(
-        1.0 / (1.0 + max(z[-1], 0.01)),
+        redshift_to_scale_factor(max(z[-1], 0.01)),
         1.0,
         na,
     )
 
-    z_power = 1.0 / a_power[::-1] - 1.0
+    z_power = scale_factor_to_redshift(a_power[::-1])
 
     a_background = np.geomspace(
         min(1e-4, a_power[0]),
