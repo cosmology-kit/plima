@@ -1,4 +1,4 @@
-"""Unit tests for ``plima.backends.ccl.halo_model``."""
+"""Unit tests for ``plima.backends.ccl_halo_model``."""
 
 from __future__ import annotations
 
@@ -8,8 +8,8 @@ import numpy as np
 import pyccl as ccl
 import pytest
 
-from plima.backends.ccl import ia_power_spectra
-from plima.backends.ccl.halo_model import (
+from plima import ia_power_spectra
+from plima.backends.ccl_halo_model import (
     _evaluate_pk2d_grid,
     _pk2d_from_array,
     _power_grid,
@@ -294,12 +294,12 @@ def test_make_ccl_halo_model_windowed_power_spectra_uses_scales(
     scale_1h = 4.0 * cosmo["h"] if k_1h is None else k_1h
     scale_2h = 6.0 * cosmo["h"] if k_2h is None else k_2h
 
-    w1 = -np.expm1(-(k / scale_1h)**2)
-    w2 = np.exp(-(k / scale_2h)**2)
+    w1 = -np.expm1(-((k / scale_1h) ** 2))
+    w2 = np.exp(-((k / scale_2h) ** 2))
 
-    fc = (
-        -C1_RHO_CRITICAL * cosmo["Omega_m"] / cosmo.growth_factor(a)
-    )[:, None]
+    fc = (-C1_RHO_CRITICAL * cosmo["Omega_m"] / cosmo.growth_factor(a))[
+        :, None
+    ]
 
     pm = cosmo.nonlin_matter_power(k, a)
 
@@ -509,7 +509,7 @@ def test_halo_model_power_spectra_interface(
     cosmo: ccl.Cosmology, k: np.ndarray, a: np.ndarray
 ) -> None:
     """Tests that the spectrum interface returns valid halo model IA spectra."""
-    spectra = ia_power_spectra(cosmo, "halo_model", k=k, a=a)
+    spectra = ia_power_spectra(cosmo, "halo_model", k=k, z=1.0 / a[::-1] - 1.0)
 
     assert set(spectra) == {
         "matter_intrinsic",
@@ -551,9 +551,9 @@ def test_halo_model_ii_two_halo_consistency(
     bs = ccl.halos.halomod_bias_1pt(cosmo, hmc, k, a, satellite)
     bm = ccl.halos.halomod_bias_1pt(cosmo, hmc, k, a, matter)
 
-    fc = (
-        -C1_RHO_CRITICAL * cosmo["Omega_m"] / cosmo.growth_factor(a)
-    )[:, None]
+    fc = (-C1_RHO_CRITICAL * cosmo["Omega_m"] / cosmo.growth_factor(a))[
+        :, None
+    ]
 
     pm = cosmo.linear_matter_power(k, a)
 
@@ -565,7 +565,7 @@ def test_halo_model_ii_two_halo_consistency(
         "ii_2h_ss": bs**2 * pm,
         "gi_2h_c": fc * pm,
         "gi_2h_s": bm * bs * pm,
-        "ii_total": spectra["ii_1h_ss"](k, a) + (fc + bs)**2 * pm,
+        "ii_total": spectra["ii_1h_ss"](k, a) + (fc + bs) ** 2 * pm,
         "gi_total": spectra["gi_1h_s"](k, a) + (fc + bm * bs) * pm,
     }
 
@@ -604,9 +604,9 @@ def test_halo_model_zero_satellite_alignment(
     ):
         np.testing.assert_allclose(spectra[name](k, a), 0.0, atol=1e-15)
 
-    fc = (
-        -C1_RHO_CRITICAL * cosmo["Omega_m"] / cosmo.growth_factor(a)
-    )[:, None]
+    fc = (-C1_RHO_CRITICAL * cosmo["Omega_m"] / cosmo.growth_factor(a))[
+        :, None
+    ]
 
     pm = (
         cosmo.linear_matter_power(k, a)
@@ -660,7 +660,7 @@ def test_halo_model_redshift_evolution(
         cosmo,
         "halo_model",
         k=k,
-        a=a,
+        z=1.0 / a[::-1] - 1.0,
         a_ia=a_ia,
         a1h=a1h,
         eta_ia=eta_ia,
@@ -734,13 +734,13 @@ def test_halo_model_custom_hod(
     a: np.ndarray,
 ) -> None:
     """Tests that custom HOD parameters modify satellite alignment spectra."""
-    default = ia_power_spectra(cosmo, "halo_model", k=k, a=a)
+    default = ia_power_spectra(cosmo, "halo_model", k=k, z=1.0 / a[::-1] - 1.0)
 
     custom = ia_power_spectra(
         cosmo,
         "halo_model",
         k=k,
-        a=a,
+        z=1.0 / a[::-1] - 1.0,
         hod_kwargs={"log10Mmin_0": 13.0, "log10M1_0": 14.0},
     )
 
@@ -766,13 +766,13 @@ def test_halo_model_custom_ingredients(
 
     concentration = ccl.halos.ConcentrationDuffy08(mass_def=mass_def)
 
-    default = ia_power_spectra(cosmo, "halo_model", k=k, a=a)
+    default = ia_power_spectra(cosmo, "halo_model", k=k, z=1.0 / a[::-1] - 1.0)
 
     custom = ia_power_spectra(
         cosmo,
         "halo_model",
         k=k,
-        a=a,
+        z=1.0 / a[::-1] - 1.0,
         hmc=hmc,
         concentration=concentration,
     )
@@ -843,7 +843,7 @@ def test_halo_model_full_prescription(
         cosmo,
         "halo_model",
         k=k,
-        a=a,
+        z=1.0 / a[::-1] - 1.0,
         prescription="full",
         use_linear_2h=use_linear_2h,
     )
@@ -887,7 +887,7 @@ def test_halo_model_one_halo_only(
         cosmo,
         "halo_model",
         k=k,
-        a=a,
+        z=1.0 / a[::-1] - 1.0,
         prescription="windowed",
     )
 
@@ -906,7 +906,7 @@ def test_halo_model_rejects_invalid_prescription(
             cosmo,
             "halo_model",
             k=k,
-            a=a,
+            z=1.0 / a[::-1] - 1.0,
             prescription="invalid",
         )
 
@@ -924,7 +924,7 @@ def test_halo_model_full_rejects_windowing_scales(
             cosmo,
             "halo_model",
             k=k,
-            a=a,
+            z=1.0 / a[::-1] - 1.0,
             prescription="full",
             **{name: 2.0},
         )

@@ -1,0 +1,41 @@
+# Changelog
+
+## Unreleased
+
+- Add CAMB and CLASS support for LA and NLA models.
+- Unify intrinsic alignment models and power spectrum interfaces.
+- Simplify backend architecture and remove the spectrum registry.
+- Standardize wavenumber and redshift grids across backends.
+- Expose luminosity function red fractions.
+- Fix halo model dispatch and redshift evolution.
+- Add configurable halo model ingredients and HOD parameters.
+- Separate full and windowed halo model prescriptions.
+- Unify intrinsic alignment normalization and sign conventions.
+- Declare FAST-PT as a dependency.
+- Drop Python 3.10 and add Python 3.14 support.
+- Expand scientific and cross-backend regression tests.
+- Update installation instructions and documentation workflows.
+
+## 0.1.4 (2026-07-05)
+
+- Expose the public CCL intrinsic alignment builder.
+- Remove tracked Python bytecode.
+
+## 0.1.3 (2026-07-05)
+
+- Fix CCL amplitude sign conventions for LA and NLA.
+- Add pivot redshift and sign convention regression tests.
+
+## 0.1.2 (2026-06-27)
+
+- Fix the CCL NLA sign convention.
+- Update regression tests and CI configuration.
+
+## 0.1.1 (2026-06-20)
+
+- Remove tracked package build metadata.
+
+## 0.1.0 (2026-06-20)
+
+- Initial release of PLIMA, formerly GALIA.
+- Add CI, documentation and PyPI publishing workflows.

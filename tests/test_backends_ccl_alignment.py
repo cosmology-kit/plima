@@ -5,7 +5,7 @@ import pyccl as ccl
 import pytest
 from numpy.typing import ArrayLike
 
-from plima.backends.ccl.alignment import make_ccl_alignment_power_spectra
+from plima.backends.ccl import make_ccl_alignment_power_spectra
 from plima.models.alignment import alignment_z_amplitude
 from plima.utils.constants import C1, C1_RHO_CRITICAL
 
@@ -26,11 +26,11 @@ def test_alignment_spectra(
 ) -> None:
     """Tests that alignment spectra match the analytical predictions."""
     z = np.linspace(0, 3, 100)
-    k = np.geomspace(1e-3, 10, 50)
+    k = np.geomspace(1e-3, 10, 256)
     a = 0.7
 
     spectra = make_ccl_alignment_power_spectra(
-        cosmo, z, amplitude=amplitude, nonlinear=nonlinear
+        cosmo, k=k, z=z, amplitude=amplitude, nonlinear=nonlinear
     )
 
     pk = (
@@ -76,7 +76,12 @@ def test_alignment_spectra(
 def test_invalid_redshift(cosmo: ccl.Cosmology, z: ArrayLike) -> None:
     """Tests that alignment spectra reject invalid redshift grids."""
     with pytest.raises(ValueError):
-        make_ccl_alignment_power_spectra(cosmo, z, amplitude=1.0)
+        make_ccl_alignment_power_spectra(
+            cosmo,
+            k=np.geomspace(1e-3, 10, 32),
+            z=z,
+            amplitude=1.0,
+        )
 
 
 @pytest.mark.parametrize("amplitude", [[], [1.0, 2.0, 3.0], np.nan, np.inf])
@@ -84,7 +89,10 @@ def test_invalid_amplitude(cosmo: ccl.Cosmology, amplitude: ArrayLike) -> None:
     """Tests that alignment spectra reject invalid amplitudes."""
     with pytest.raises(ValueError):
         make_ccl_alignment_power_spectra(
-            cosmo, [0.0, 1.0], amplitude=amplitude
+            cosmo,
+            k=np.geomspace(1e-3, 10, 32),
+            z=np.linspace(0, 1, 16),
+            amplitude=amplitude,
         )
 
 
@@ -96,7 +104,12 @@ def test_nla_matches_native_ccl(cosmo: ccl.Cosmology, b_ia: float) -> None:
     nz = z**2 * np.exp(-(((z - 0.5) / 0.2) ** 2))
     amplitude = alignment_z_amplitude(z, a_ia=1.5, b_ia=b_ia)
 
-    spectra = make_ccl_alignment_power_spectra(cosmo, z, amplitude=amplitude)
+    spectra = make_ccl_alignment_power_spectra(
+        cosmo,
+        k=np.geomspace(1e-4, 1e2, 512),
+        z=z,
+        amplitude=amplitude,
+    )
 
     native = ccl.WeakLensingTracer(cosmo, dndz=(z, nz), ia_bias=(z, amplitude))
     shear = ccl.WeakLensingTracer(cosmo, dndz=(z, nz))

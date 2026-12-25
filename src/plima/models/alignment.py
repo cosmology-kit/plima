@@ -33,7 +33,7 @@ __all__ = [
     "alignment_amplitude",
     "alignment_mass_amplitude",
     "alignment_z_amplitude",
-    "red_fraction_from_luminosity_functions",
+    "red_fraction_from_lumfunc",
     "alignment_lf_amplitude",
     "alignment_response",
     "p_delta_i",
@@ -258,7 +258,7 @@ def p_ii(
     return response**2 * matter_power
 
 
-def red_fraction_from_luminosity_functions(
+def red_fraction_from_lumfunc(
     z: ArrayLike,
     *,
     red_lf: Any,

@@ -36,6 +36,8 @@ dependencies = [
   "pybinny",
   "pyccl",
   "fast-pt",
+  "camb>=2.0.4",
+  "classy>=3.4.5.0",
 ]
 
 [project.optional-dependencies]
@@ -244,7 +246,6 @@ commands = [
 [tool.tox.env.sync-release-metadata]
 description = "Sync CITATION.cff and README.md release metadata"
 skip_install = true
-deps = ["setuptools-scm>=8"]
 commands = [
-  ["python", "tools/sync_release_metadata.py"],
+  ["python", "tools/sync_release_metadata.py", "{posargs}"],
 ]

@@ -7,18 +7,17 @@
 
 **PLIMA** is the **Python Library for Intrinsic alignment Models and Amplitudes**.
 
-PLIMA provides simple tools for working with intrinsic alignment models in cosmology.
-It includes model level amplitude functions and [CCL](https://ccl.readthedocs.io/en/latest/index.html) 
-backend helpers for building intrinsic alignment inputs used in weak lensing analyses.
+PLIMA provides tools for modelling intrinsic alignments in cosmology,
+with support for CCL, CAMB and CLASS.
 
 ## Models
 
-PLIMA currently includes:
-
-* LA
-* NLA
-* TATT
-* halo model IA
+| Model | CCL | CAMB | CLASS |
+|---|---|---|---|
+| LA and variants | Yes | Yes | Yes |
+| NLA and variants | Yes | Yes | Yes |
+| TATT | Yes | | |
+| Halo model IA | Yes | | |
 
 ## Installation
 
@@ -51,7 +50,7 @@ If you use PLIMA in your research, please cite it.
   title   = {PLIMA: Python Library for Intrinsic alignment Models and Amplitudes},
   author  = {Šarčević, Nikolina},
   year    = {2026},
-  version = {0.1.0},
+  version = {0.1.4},
   url     = {https://github.com/cosmology-kit/plima}
 }
 ```
