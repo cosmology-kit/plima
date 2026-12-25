@@ -12,46 +12,12 @@ from plima.utils.types import FloatArray
 from plima.utils.validators import (
     as_finite_float_array,
     validate_non_negative,
-    validate_positive,
 )
 
 __all__ = [
-    "alignment_grid",
     "alignment_power_spectra",
     "resolve_alignment_model",
 ]
-
-
-def alignment_grid(
-    k: ArrayLike,
-    z: ArrayLike,
-) -> tuple[FloatArray, FloatArray]:
-    """Validate wavenumber and redshift grids.
-
-    Args:
-        k: Wavenumbers in inverse Mpc.
-        z: Redshifts.
-
-    Returns:
-        Increasing wavenumber and redshift arrays.
-    """
-    k = as_finite_float_array(k, name="k")
-    z = as_finite_float_array(z, name="z")
-
-    validate_positive(k, name="k")
-    validate_non_negative(z, name="z")
-
-    for name, values in (("k", k), ("z", z)):
-        if (
-            values.ndim != 1
-            or values.size == 0
-            or np.any(np.diff(values) <= 0)
-        ):
-            raise ValueError(
-                f"{name} must be a nonempty increasing one-dimensional grid."
-            )
-
-    return k, z
 
 
 def alignment_power_spectra(

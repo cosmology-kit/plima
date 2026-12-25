@@ -9,7 +9,6 @@ from fastpt import FASTPT
 from numpy.typing import ArrayLike
 from scipy.interpolate import CubicSpline
 
-from plima.backends.alignment import alignment_grid
 from plima.backends.camb import matter_inputs as camb_inputs
 from plima.backends.ccl import matter_inputs as ccl_inputs
 from plima.backends.classy import matter_inputs as class_inputs
@@ -17,6 +16,7 @@ from plima.models.tatt import tatt_normalized_coefficients
 from plima.utils.types import FloatArray
 from plima.utils.validators import (
     as_finite_float_array,
+    validate_grid,
     validate_non_negative,
     validate_positive,
 )
@@ -381,7 +381,7 @@ def make_tatt_power_spectra(
     Returns:
         Power spectrum arrays with shape (n_z, n_k) in Mpc cubed.
     """
-    k, z = alignment_grid(k, z)
+    k, z = validate_grid(k, z)
 
     if matter_power_kind not in ("linear", "nonlinear", "pt"):
         raise ValueError("matter_power_kind must be linear, nonlinear, or pt.")

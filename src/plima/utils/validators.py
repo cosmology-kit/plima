@@ -13,6 +13,7 @@ __all__ = [
     "validate_non_negative",
     "validate_greater_than",
     "validate_fraction",
+    "validate_grid",
 ]
 
 
@@ -168,3 +169,35 @@ def validate_fraction(
     if np.any((array < 0.0) | (array > 1.0)):
         msg = f"{name} must contain only values between 0 and 1."
         raise ValueError(msg)
+
+
+def validate_grid(
+    k: ArrayLike,
+    z: ArrayLike,
+) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
+    """Validate wavenumber and redshift grids.
+
+    Args:
+        k: Wavenumbers in inverse Mpc.
+        z: Redshifts.
+
+    Returns:
+        Increasing wavenumber and redshift arrays.
+    """
+    k = as_finite_float_array(k, name="k")
+    z = as_finite_float_array(z, name="z")
+
+    validate_positive(k, name="k")
+    validate_non_negative(z, name="z")
+
+    for name, values in (("k", k), ("z", z)):
+        if (
+            values.ndim != 1
+            or values.size == 0
+            or np.any(np.diff(values) <= 0)
+        ):
+            raise ValueError(
+                f"{name} must be a nonempty increasing one-dimensional grid."
+            )
+
+    return k, z

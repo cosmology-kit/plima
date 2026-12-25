@@ -7,7 +7,6 @@ from typing import Any
 from numpy.typing import ArrayLike
 
 from plima.backends.alignment import (
-    alignment_grid,
     alignment_power_spectra,
     resolve_alignment_model,
 )
@@ -20,6 +19,7 @@ from plima.backends.classy import matter_inputs as class_inputs
 from plima.backends.halo_model import make_halo_model_power_spectra
 from plima.backends.tatt import make_tatt_power_spectra
 from plima.models.model_registry import get_model
+from plima.utils.validators import validate_grid
 
 __all__ = ["ia_power_spectra"]
 
@@ -62,7 +62,7 @@ def ia_power_spectra(
     if backend not in ("ccl", "camb", "class"):
         raise ValueError(f"Unsupported backend {backend!r}.")
 
-    k, z = alignment_grid(k, z)
+    k, z = validate_grid(k, z)
 
     if backend == "ccl":
         if k.size < 4 or z.size < 4:

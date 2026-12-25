@@ -36,8 +36,6 @@ __all__ = [
     "red_fraction_from_lumfunc",
     "alignment_lf_amplitude",
     "alignment_response",
-    "p_delta_i",
-    "p_ii",
 ]
 
 
@@ -180,82 +178,6 @@ def alignment_response(
     prefactor = c1_rho_critical * omega_m / growth_factor
 
     return -amplitude * prefactor
-
-
-def p_delta_i(
-    matter_power: ArrayLike,
-    growth_factor: ArrayLike,
-    omega_m: float,
-    *,
-    amplitude: ArrayLike | float,
-    c1_rho_critical: float = C1_RHO_CRITICAL,
-) -> NDArray[np.float64]:
-    """Return the matter intrinsic power spectrum.
-
-    Args:
-        matter_power: Matter power spectrum values.
-        growth_factor: Linear growth factor evaluated consistently with
-            ``matter_power``.
-        omega_m: Present day matter density fraction.
-        amplitude: IA amplitude. This may be a scalar or an array matching
-            ``matter_power``.
-        c1_rho_critical: Conventional IA normalization ``C1 * rho_crit``.
-
-    Returns:
-        Matter intrinsic power spectrum predicted by the alignment model.
-
-    Raises:
-        ValueError: If any matter power value is not finite.
-        ValueError: If any growth factor value is not positive.
-    """
-    matter_power = as_finite_float_array(matter_power, name="matter_power")
-
-    response = alignment_response(
-        growth_factor,
-        omega_m,
-        amplitude=amplitude,
-        c1_rho_critical=c1_rho_critical,
-    )
-
-    return response * matter_power
-
-
-def p_ii(
-    matter_power: ArrayLike,
-    growth_factor: ArrayLike,
-    omega_m: float,
-    *,
-    amplitude: ArrayLike | float,
-    c1_rho_critical: float = C1_RHO_CRITICAL,
-) -> NDArray[np.float64]:
-    """Return the intrinsic intrinsic power spectrum.
-
-    Args:
-        matter_power: Matter power spectrum values.
-        growth_factor: Linear growth factor evaluated consistently with
-            ``matter_power``.
-        omega_m: Present day matter density fraction.
-        amplitude: IA amplitude. This may be a scalar or an array matching
-            ``matter_power``.
-        c1_rho_critical: Conventional IA normalization ``C1 * rho_crit``.
-
-    Returns:
-        Intrinsic intrinsic power spectrum predicted by the alignment model.
-
-    Raises:
-        ValueError: If any matter power value is not finite.
-        ValueError: If any growth factor value is not positive.
-    """
-    matter_power = as_finite_float_array(matter_power, name="matter_power")
-
-    response = alignment_response(
-        growth_factor,
-        omega_m,
-        amplitude=amplitude,
-        c1_rho_critical=c1_rho_critical,
-    )
-
-    return response**2 * matter_power
 
 
 def red_fraction_from_lumfunc(

@@ -5,16 +5,16 @@ import pytest
 from numpy.typing import ArrayLike
 
 from plima.backends.alignment import (
-    alignment_grid,
     alignment_power_spectra,
     resolve_alignment_model,
 )
 from plima.utils.constants import C1_RHO_CRITICAL
+from plima.utils.validators import validate_grid
 
 
-def test_alignment_grid() -> None:
+def test_validate_grid() -> None:
     """Tests that valid grids are returned without reordering."""
-    k, z = alignment_grid([0.01, 0.1, 1.0], [0.0, 0.5])
+    k, z = validate_grid([0.01, 0.1, 1.0], [0.0, 0.5])
 
     np.testing.assert_array_equal(k, [0.01, 0.1, 1.0])
     np.testing.assert_array_equal(z, [0.0, 0.5])
@@ -40,13 +40,13 @@ def test_invalid_grid(values: ArrayLike, axis: str) -> None:
     grids[axis] = values
 
     with pytest.raises(ValueError, match=axis):
-        alignment_grid(**grids)
+        validate_grid(**grids)
 
 
 def test_zero_wavenumber() -> None:
     """Tests that zero wavenumbers are rejected."""
     with pytest.raises(ValueError, match="k"):
-        alignment_grid([0.0, 1.0], [0.0, 1.0])
+        validate_grid([0.0, 1.0], [0.0, 1.0])
 
 
 @pytest.mark.parametrize(

@@ -9,7 +9,6 @@ import pyccl as ccl
 from numpy.typing import ArrayLike
 
 from plima.backends.alignment import (
-    alignment_grid,
     alignment_power_spectra,
 )
 from plima.backends.camb import (
@@ -32,6 +31,7 @@ from plima.utils.types import FloatArray
 from plima.utils.validators import (
     as_finite_float_array,
     validate_greater_than,
+    validate_grid,
 )
 
 __all__ = [
@@ -66,7 +66,7 @@ def make_ccl_alignment_power_spectra(
     Raises:
         ValueError: If the grids or amplitudes are invalid.
     """
-    k, z = alignment_grid(k, z)
+    k, z = validate_grid(k, z)
 
     if k.size < 4 or z.size < 4:
         raise ValueError("CCL requires at least four points per grid.")
@@ -228,7 +228,7 @@ def make_cosmology_calculator(
     if backend not in ("camb", "class"):
         raise ValueError(f"Unsupported calculator backend: {backend!r}.")
 
-    k, z = alignment_grid(k, z)
+    k, z = validate_grid(k, z)
 
     if z[0] < 0.0:
         raise ValueError("Halo model redshifts must be non-negative.")

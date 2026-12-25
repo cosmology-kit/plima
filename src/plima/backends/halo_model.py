@@ -9,7 +9,6 @@ import numpy as np
 import pyccl as ccl
 from numpy.typing import ArrayLike
 
-from plima.backends.alignment import alignment_grid
 from plima.backends.ccl import make_cosmology_calculator
 from plima.models.alignment import alignment_response
 from plima.models.halo_model import halo_model_ia_parameters
@@ -19,6 +18,7 @@ from plima.utils.types import FloatArray
 from plima.utils.validators import (
     as_finite_float_array,
     validate_finite,
+    validate_grid,
     validate_positive,
 )
 
@@ -634,7 +634,7 @@ def make_halo_model_power_spectra(
     Raises:
         ValueError: If the backend or grids are invalid.
     """
-    k, z = alignment_grid(k, z)
+    k, z = validate_grid(k, z)
 
     if backend not in ("ccl", "camb", "class"):
         raise ValueError(f"Unsupported backend {backend!r}.")
