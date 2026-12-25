@@ -9,9 +9,12 @@ import numpy as np
 import pyccl as ccl
 from numpy.typing import ArrayLike
 
+from plima.backends.alignment import alignment_grid
+from plima.backends.ccl import make_cosmology_calculator
 from plima.models.alignment import alignment_response
 from plima.models.halo_model import halo_model_ia_parameters
 from plima.utils.constants import C1_RHO_CRITICAL, DEFAULT_PIVOT_REDSHIFT
+from plima.utils.converters import redshift_to_scale_factor
 from plima.utils.types import FloatArray
 from plima.utils.validators import (
     as_finite_float_array,
@@ -21,9 +24,9 @@ from plima.utils.validators import (
 
 __all__ = [
     "halo_model_central_response",
-    "make_ccl_halo_model_ia_power_spectra",
-    "make_ccl_halo_model_windowed_power_spectra",
-    "make_ccl_halo_model_power_spectra",
+    "halo_model_power_components",
+    "halo_model_windowed_power_spectra",
+    "make_halo_model_power_spectra",
 ]
 
 
@@ -130,7 +133,7 @@ def _evaluate_pk2d_grid(
     return _power_grid(pk2d(k, a), k=k, a=a, name=name)
 
 
-def make_ccl_halo_model_ia_power_spectra(
+def halo_model_power_components(
     cosmo: Any,
     *,
     k: ArrayLike,
@@ -370,7 +373,7 @@ def make_ccl_halo_model_ia_power_spectra(
     }
 
 
-def make_ccl_halo_model_windowed_power_spectra(
+def halo_model_windowed_power_spectra(
     cosmo: Any,
     *,
     k: ArrayLike,
@@ -391,7 +394,7 @@ def make_ccl_halo_model_windowed_power_spectra(
         k: Comoving wavenumber array in inverse Mpc.
         a: Scale factor array.
         ia_power_spectra: Output from
-            ``make_ccl_halo_model_ia_power_spectra``.
+            ``halo_model_power_components``.
         a_ia: Effective central intrinsic alignment amplitude.
         k_1h: One halo transition scale in inverse Mpc. If None, use ``4 * cosmo["h"]``.
         k_2h: Two halo damping scale in inverse Mpc. If None, use ``6 * cosmo["h"]``.
@@ -490,7 +493,7 @@ def make_ccl_halo_model_windowed_power_spectra(
     }
 
 
-def make_ccl_halo_model_power_spectra(
+def _halo_model_power_spectra(
     cosmo: Any,
     *,
     k: ArrayLike,
@@ -557,7 +560,7 @@ def make_ccl_halo_model_power_spectra(
         msg = "Windowing scales require the windowed prescription."
         raise ValueError(msg)
 
-    components = make_ccl_halo_model_ia_power_spectra(
+    components = halo_model_power_components(
         cosmo,
         k=k,
         a=a,
@@ -588,7 +591,7 @@ def make_ccl_halo_model_power_spectra(
         z_pivot=z_pivot,
     )
 
-    spectra = make_ccl_halo_model_windowed_power_spectra(
+    spectra = halo_model_windowed_power_spectra(
         cosmo,
         k=k,
         a=a,
@@ -601,4 +604,77 @@ def make_ccl_halo_model_power_spectra(
     return {
         "matter_intrinsic": spectra["gi"],
         "intrinsic_intrinsic": spectra["ii"],
+    }
+
+
+def make_halo_model_power_spectra(
+    cosmo: Any,
+    *,
+    k: ArrayLike,
+    z: ArrayLike,
+    backend: str = "ccl",
+    calculator_options: dict[str, Any] | None = None,
+    **kwargs: Any,
+) -> dict[str, ccl.Pk2D] | dict[str, FloatArray]:
+    """Evaluate halo model intrinsic alignment power spectra.
+
+    Args:
+        cosmo: Cosmology of the selected backend.
+        k: Increasing wavenumbers in inverse Mpc.
+        z: Increasing nonnegative redshifts.
+        backend: Cosmological backend: ccl, camb, or class.
+        calculator_options: Optional external cosmology calculator settings.
+        **kwargs: Halo model parameters.
+
+    Returns:
+        Matter intrinsic and intrinsic intrinsic power spectra.
+        CCL returns Pk2D objects. CAMB and CLASS return arrays
+        with shape (n_z, n_k).
+
+    Raises:
+        ValueError: If the backend or grids are invalid.
+    """
+    k, z = alignment_grid(k, z)
+
+    if backend not in ("ccl", "camb", "class"):
+        raise ValueError(f"Unsupported backend {backend!r}.")
+
+    if k.size < 4 or z.size < 4:
+        raise ValueError(
+            "The halo model requires at least four wavenumbers and redshifts."
+        )
+
+    if backend != "ccl":
+        nonlinear = kwargs.get(
+            "prescription", "windowed"
+        ) == "windowed" or not kwargs.get("use_linear_2h", True)
+
+        cosmo = make_cosmology_calculator(
+            cosmo,
+            backend=backend,
+            k=k,
+            z=z,
+            nonlinear=nonlinear,
+            **(calculator_options or {}),
+        )
+
+    elif calculator_options is not None:
+        raise ValueError(
+            "Calculator options are only supported for CAMB and CLASS."
+        )
+
+    a = redshift_to_scale_factor(z[::-1])
+
+    spectra = _halo_model_power_spectra(
+        cosmo,
+        k=k,
+        a=a,
+        **kwargs,
+    )
+
+    if backend == "ccl":
+        return spectra
+
+    return {
+        name: np.asarray(power(k, a))[::-1] for name, power in spectra.items()
     }

@@ -24,7 +24,7 @@ def test_unsupported_backend(backend: str) -> None:
 
 @pytest.mark.parametrize("backend", ["camb", "class"])
 def test_halo_model_insufficient_grid(backend: str) -> None:
-    """Tests that unsupported model and backend combinations fail."""
+    """Tests that the halo model rejects insufficient grid sizes."""
     with pytest.raises(ValueError, match="requires at least four"):
         ia_power_spectra(
             None,
