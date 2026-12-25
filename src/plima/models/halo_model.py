@@ -34,7 +34,7 @@ def halo_model_ia_parameters(
 
     Args:
         z: Redshift values.
-        a_ia: Large scale intrinsic alignment amplitude at the pivot redshift.
+        a_ia: Effective central alignment amplitude at the pivot redshift.
         eta_ia: Redshift evolution index for ``a_ia``.
         a1h: Satellite one halo alignment amplitude at the pivot redshift.
         eta_1h: Redshift evolution index for ``a1h``.

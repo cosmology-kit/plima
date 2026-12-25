@@ -151,11 +151,16 @@ def make_ccl_halo_model_ia_power_spectra(
 ) -> dict[str, Any]:
     """Return CCL halo model IA power spectrum components.
 
+    Central alignments use the shared signed linear alignment response.
+    Satellite alignments retain the native CCL Fourier sign convention.
+    Satellite profiles, galaxy number density normalization, and halo
+    integrals are evaluated by CCL.
+
     Args:
         cosmo: CCL cosmology object.
-        k: Wavenumber array in CCL units.
+        k: Comoving wavenumber array in inverse Mpc.
         a: Scale factor array.
-        a_ia: Large scale intrinsic alignment amplitude.
+        a_ia: Effective central intrinsic alignment amplitude.
         a1h: Satellite one halo alignment amplitude.
         b: Satellite shear radial power law slope.
         eta_ia: Central alignment redshift evolution index.
@@ -378,15 +383,19 @@ def make_ccl_halo_model_windowed_power_spectra(
 ) -> dict[str, Any]:
     """Return windowed CCL halo model IA spectra.
 
+    The prescription combines damped nonlinear alignment spectra with
+    windowed one halo satellite contributions, following the approach
+    of Fortuna et al. (2021, arXiv:2003.02700).
+
     Args:
         cosmo: CCL cosmology object.
-        k: Wavenumber array in CCL units.
+        k: Comoving wavenumber array in inverse Mpc.
         a: Scale factor array.
         ia_power_spectra: Output from
             ``make_ccl_halo_model_ia_power_spectra``.
-        a_ia: Large scale intrinsic alignment amplitude.
-        k_1h: One halo transition scale. If None, use ``4 * cosmo["h"]``.
-        k_2h: Two halo damping scale. If None, use ``6 * cosmo["h"]``.
+        a_ia: Effective central intrinsic alignment amplitude.
+        k_1h: One halo transition scale in inverse Mpc. If None, use ``4 * cosmo["h"]``.
+        k_2h: Two halo damping scale in inverse Mpc. If None, use ``6 * cosmo["h"]``.
 
     Returns:
         Dictionary containing combined spectra and components.
@@ -505,18 +514,31 @@ def make_ccl_halo_model_power_spectra(
 ) -> dict[str, ccl.Pk2D]:
     """Return halo model intrinsic alignment power spectra.
 
+    The full prescription combines explicit one and two halo terms.
+    The windowed prescription combines nonlinear central alignment
+    spectra with satellite one halo terms using the transition windows
+    of Fortuna et al. (2021, arXiv:2003.02700).
+
+    This is an effective halo model rather than a reproduction of the
+    population-dependent Fortuna model. Galaxy population fractions and
+    luminosity dependence are not calculated explicitly and may be
+    incorporated into effective alignment amplitudes.
+
+    Satellite shear profiles and their radial cutoff conventions are
+    inherited from the installed CCL version.
+
     Args:
         cosmo: CCL cosmology object.
-        k: Wavenumber array in CCL units.
+        k: Comoving wavenumber array in inverse Mpc.
         a: Scale factor array.
-        a_ia: Large scale intrinsic alignment amplitude.
+        a_ia: Effective central intrinsic alignment amplitude.
         a1h: Satellite one halo alignment amplitude.
         b: Satellite shear radial power law slope.
         eta_ia: Central alignment redshift evolution index.
         eta_1h: Satellite alignment redshift evolution index.
         z_pivot: Pivot redshift for alignment amplitudes.
-        k_1h: One halo transition scale.
-        k_2h: Two halo damping scale.
+        k_1h: One halo transition scale in inverse Mpc.
+        k_2h: Two halo damping scale in inverse Mpc.
         mass_def: Halo mass definition. Defaults to the calculator's mass
             definition if supplied, otherwise ``200m``.
         hmc: Optional CCL halo model calculator.
