@@ -12,7 +12,6 @@ from plima.utils.validators import (
     as_finite_float_array,
     validate_finite,
     validate_greater_than,
-    validate_positive,
 )
 
 __all__ = [
@@ -30,8 +29,6 @@ def halo_model_ia_parameters(
     eta_1h: float = 0.0,
     b: float = -2.0,
     z_pivot: float = DEFAULT_PIVOT_REDSHIFT,
-    k_1h: float | None = None,
-    k_2h: float | None = None,
 ) -> dict[str, FloatArray]:
     """Return redshift dependent halo model IA parameters.
 
@@ -43,8 +40,6 @@ def halo_model_ia_parameters(
         eta_1h: Redshift evolution index for ``a1h``.
         b: Satellite shear radial power law slope.
         z_pivot: Pivot redshift.
-        k_1h: One halo transition scale. If None, this parameter is omitted.
-        k_2h: Two halo damping scale. If None, this parameter is omitted.
 
     Returns:
         Dictionary containing halo model IA parameter arrays.
@@ -53,7 +48,6 @@ def halo_model_ia_parameters(
         ValueError: If any numerical input is not finite.
         ValueError: If any redshift value is less than or equal to ``-1``.
         ValueError: If ``z_pivot`` is less than or equal to ``-1``.
-        ValueError: If ``k_1h`` or ``k_2h`` is not positive.
     """
     z = as_finite_float_array(z, name="z")
 
@@ -73,13 +67,5 @@ def halo_model_ia_parameters(
         "a1h": np.asarray(a1h * redshift_ratio**eta_1h, dtype=np.float64),
         "b": np.full_like(z, b, dtype=np.float64),
     }
-
-    if k_1h is not None:
-        validate_positive(k_1h, name="k_1h")
-        parameters["k_1h"] = np.full_like(z, k_1h, dtype=np.float64)
-
-    if k_2h is not None:
-        validate_positive(k_2h, name="k_2h")
-        parameters["k_2h"] = np.full_like(z, k_2h, dtype=np.float64)
 
     return parameters
