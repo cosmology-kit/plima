@@ -1,6 +1,7 @@
 """Accuracy and runtime benchmarks across cosmological backends."""
 
 from collections.abc import Iterator
+from itertools import combinations
 from time import perf_counter
 from typing import Any
 
@@ -11,6 +12,7 @@ import pytest
 from classy import Class
 
 from plima import ia_power_spectra
+from plima.backends import BACKENDS
 
 pytestmark = pytest.mark.slow
 
@@ -162,10 +164,10 @@ def test_backend_benchmark(
 
         print(f"\n{model.upper()}: {backend.upper()}, runtime={elapsed:.6f} s")
 
-    reference = results["ccl"]
+    for reference_backend, backend in combinations(results, 2):
+        reference = results[reference_backend]
 
-    for backend in ("camb", "class"):
-        print(f"\n{backend.upper()} vs CCL")
+        print(f"\n{backend.upper()} vs {reference_backend.upper()}")
 
         assert set(results[backend]) == set(reference)
 
@@ -192,3 +194,75 @@ def test_backend_benchmark(
             print(f"  {name}:")
             print(f"    Maximum residual: {np.max(np.abs(residual)):.3e}")
             print(f"    RMS residual: {np.sqrt(np.mean(residual**2)):.3e}")
+
+
+@pytest.mark.parametrize("model", ["la", "nla"])
+def test_backend_alignment_response(
+    cosmologies: dict[str, Any],
+    model: str,
+) -> None:
+    """Tests that alignment normalization is backend independent."""
+    k = np.geomspace(1e-3, 5.0, 64)
+    z = np.linspace(0.0, 3.0, 16)
+    a = 1.0 / (1.0 + z[::-1])
+    amplitude = 1.5
+
+    normalization = amplitude * 5e-14 * ccl.physical_constants.RHO_CRITICAL
+
+    inputs = {}
+
+    for backend, cosmo in cosmologies.items():
+        matter, growth, omega_m = BACKENDS[backend].matter_inputs(
+            cosmo,
+            k=k,
+            z=z,
+            nonlinear=model == "nla",
+        )
+
+        inputs[backend] = {
+            "matter_power": matter,
+            "growth_factor": growth,
+            "omega_m": omega_m,
+        }
+
+        spectra = ia_power_spectra(
+            cosmo,
+            model,
+            backend=backend,
+            k=k,
+            z=z,
+            a_ia=amplitude,
+        )
+
+        if backend == "ccl":
+            spectra = {
+                name: spectrum(k, a)[::-1]
+                for name, spectrum in spectra.items()
+            }
+
+        gi = spectra["matter_intrinsic"] / matter * growth[:, None] / omega_m
+
+        ii = (
+            spectra["intrinsic_intrinsic"]
+            / matter
+            * (growth[:, None] / omega_m) ** 2
+        )
+
+        np.testing.assert_allclose(gi, -normalization, rtol=1e-8, atol=0.0)
+
+        np.testing.assert_allclose(ii, normalization**2, rtol=1e-8, atol=0.0)
+
+        print(f"\n{model.upper()}: {backend.upper()}")
+        print(f"  GI residual: {np.max(np.abs(gi / -normalization - 1)):.3e}")
+        print(
+            f"  II residual: {np.max(np.abs(ii / normalization**2 - 1)):.3e}"
+        )
+
+    for first, second in combinations(inputs, 2):
+        print(f"\n{model.upper()}: {second.upper()} vs {first.upper()}")
+
+        for name, expected in inputs[first].items():
+            actual = inputs[second][name]
+            residual = np.abs(actual / expected - 1.0)
+
+            print(f"  {name}: {np.max(residual):.3e}")
