@@ -33,7 +33,7 @@ __all__ = [
 ]
 
 
-@register_ia_model("tatt", amplitude=False)
+@register_ia_model("tatt", family="tatt")
 def tatt_amplitudes(
     z: ArrayLike,
     *,
@@ -89,7 +89,7 @@ def tatt_amplitudes(
     }
 
 
-@register_ia_model("ta", amplitude=False)
+@register_ia_model("ta", family="tatt")
 def ta_amplitudes(
     z: ArrayLike,
     *,
@@ -123,7 +123,7 @@ def ta_amplitudes(
     )
 
 
-@register_ia_model("tt", amplitude=False)
+@register_ia_model("tt", family="tatt")
 def tt_amplitudes(
     z: ArrayLike,
     *,

@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+from inspect import signature
 from typing import Any
 
 import numpy as np
 from numpy.typing import ArrayLike
 
 from plima.models.alignment import alignment_response, ia_amplitude
+from plima.models.model_registry import get_model, get_model_family
 from plima.utils.types import FloatArray
 from plima.utils.validators import (
     as_finite_float_array,
@@ -87,22 +89,13 @@ def resolve_alignment_model(
     Returns:
         Nonlinear matter power flag and alignment amplitude.
     """
-    model = model.strip().lower()
+    family = get_model_family(model)
 
-    if model not in (
-        "la",
-        "la_z",
-        "la_m",
-        "la_lf",
-        "nla",
-        "nla_z",
-        "nla_m",
-        "nla_lf",
-    ):
+    if family not in ("la", "nla"):
         raise ValueError(f"Unsupported alignment model {model!r}.")
 
     if amplitude is None:
-        if not model.endswith("_m"):
+        if "z" in signature(get_model(model)).parameters:
             kwargs["z"] = z
 
         amplitude = ia_amplitude(model, **kwargs)
@@ -113,4 +106,4 @@ def resolve_alignment_model(
 
     amplitude = as_finite_float_array(amplitude, name="amplitude")
 
-    return model.startswith("nla"), np.broadcast_to(amplitude, z.shape)
+    return family == "nla", np.broadcast_to(amplitude, z.shape)

@@ -18,7 +18,7 @@ from plima.backends.ccl import (
 from plima.backends.classy import matter_inputs as class_inputs
 from plima.backends.halo_model import make_halo_model_power_spectra
 from plima.backends.tatt import make_tatt_power_spectra
-from plima.models.model_registry import get_model
+from plima.models.model_registry import get_model_family
 from plima.utils.validators import validate_grid
 
 __all__ = ["ia_power_spectra"]
@@ -57,7 +57,7 @@ def ia_power_spectra(
     backend = backend.strip().lower()
     model = model.strip().lower()
 
-    get_model(model)
+    family = get_model_family(model)
 
     if backend not in ("ccl", "camb", "class"):
         raise ValueError(f"Unsupported backend {backend!r}.")
@@ -68,7 +68,7 @@ def ia_power_spectra(
         if k.size < 4 or z.size < 4:
             raise ValueError("CCL requires at least four points per grid.")
 
-    if model == "halo_model":
+    if family == "halo_model":
         return make_halo_model_power_spectra(
             cosmo,
             k=k,
@@ -77,7 +77,7 @@ def ia_power_spectra(
             **kwargs,
         )
 
-    if model in ("ta", "tt", "tatt"):
+    if family == "tatt":
         spectra = make_tatt_power_spectra(
             cosmo,
             k=k,

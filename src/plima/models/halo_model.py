@@ -19,7 +19,7 @@ __all__ = [
 ]
 
 
-@register_ia_model("halo_model", amplitude=False)
+@register_ia_model("halo_model", family="halo_model")
 def halo_model_ia_parameters(
     z: ArrayLike,
     *,
