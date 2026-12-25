@@ -1,11 +1,13 @@
-"""CAMB power spectra for linear and nonlinear intrinsic alignments."""
+"""Cosmological inputs from CAMB."""
 
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
 import numpy as np
+from camb.constants import COBE_CMBTemp, neutrino_mass_fac
 from numpy.typing import ArrayLike
+from scipy.interpolate import CubicSpline
 
 from plima.utils.types import FloatArray
 
@@ -13,7 +15,10 @@ if TYPE_CHECKING:
     from camb.results import CAMBdata
 
 __all__ = [
+    "background_inputs",
+    "cosmology_parameters",
     "matter_inputs",
+    "matter_power_grid",
 ]
 
 
@@ -55,6 +60,34 @@ def matter_inputs(
 
     growth = np.interp(z, growth_z, delta / delta[0])
 
+    matter_power = matter_power_grid(
+        cosmo,
+        k=k,
+        z=z,
+        nonlinear=nonlinear,
+    )
+
+    return matter_power, growth, omega_m
+
+
+def matter_power_grid(
+    cosmo: CAMBdata,
+    *,
+    k: ArrayLike,
+    z: ArrayLike,
+    nonlinear: bool,
+) -> FloatArray:
+    """Extract the matter power spectrum on a validated grid.
+
+    Args:
+        cosmo: Computed cosmology.
+        k: Wavenumbers in inverse Mpc.
+        z: Redshifts.
+        nonlinear: Whether to use nonlinear matter power.
+
+    Returns:
+        Matter power in Mpc cubed with shape (n_z, n_k).
+    """
     power = cosmo.get_matter_power_interpolator(
         nonlinear=nonlinear,
         hubble_units=False,
@@ -73,4 +106,123 @@ def matter_inputs(
 
     matter_power = power.P(z, k, grid=True)
 
-    return matter_power, growth, omega_m
+    return matter_power
+
+
+def cosmology_parameters(cosmo: CAMBdata) -> dict[str, float | list[float]]:
+    """Extract cosmological parameters for CCL calculator mode.
+
+    Args:
+        cosmo: Computed CAMB cosmology.
+
+    Returns:
+        Cosmological parameters in CCL conventions.
+
+    Raises:
+        ValueError: If the cosmology cannot be translated faithfully.
+    """
+    params = cosmo.Params
+
+    if params.DarkEnergy.use_tabulated_w:
+        raise ValueError(
+            "Tabulated dark energy is not supported by the halo model adapter."
+        )
+
+    masses = 0.0
+    temperature = 0.71611
+    neff = params.N_eff
+
+    if params.num_nu_massive:
+        numbers = np.asarray(params.nu_mass_numbers, dtype=int)
+        degeneracies = np.asarray(params.nu_mass_degeneracies)
+        fractions = np.asarray(params.nu_mass_fractions)
+
+        temperatures = (4.0 / 11.0) ** (1.0 / 3.0) * (
+            degeneracies / numbers
+        ) ** 0.25
+
+        if not np.allclose(temperatures, temperatures[0], rtol=1e-8):
+            raise ValueError(
+                "Unequal neutrino temperatures are not supported."
+            )
+
+        temperature = float(temperatures[0])
+
+        mass_sum = (
+            params.omnuh2
+            * neutrino_mass_fac
+            * (COBE_CMBTemp / params.TCMB) ** 3
+            / (temperature / (4.0 / 11.0) ** (1.0 / 3.0)) ** 3
+        )
+
+        masses = np.repeat(
+            mass_sum * fractions / numbers,
+            numbers,
+        ).tolist()
+
+        neff = (
+            params.num_nu_massless
+            + sum(numbers) * (temperature / (4.0 / 11.0) ** (1.0 / 3.0)) ** 4
+        )
+
+    return {
+        "Omega_c": cosmo.get_Omega("cdm"),
+        "Omega_b": cosmo.get_Omega("baryon"),
+        "Omega_k": cosmo.get_Omega("K"),
+        "Omega_g": cosmo.get_Omega("photon"),
+        "h": params.H0 / 100.0,
+        "n_s": params.InitPower.ns,
+        "A_s": params.InitPower.As,
+        "Neff": neff,
+        "T_CMB": params.TCMB,
+        "m_nu": masses,
+        "T_ncdm": temperature,
+        "w0": params.DarkEnergy.w,
+        "wa": params.DarkEnergy.wa,
+    }
+
+
+def background_inputs(
+    cosmo: CAMBdata,
+    *,
+    a: FloatArray,
+    growth_k: float = 0.01,
+) -> tuple[dict[str, FloatArray], dict[str, FloatArray]]:
+    """Extract background and growth quantities from CAMB.
+
+    Args:
+        cosmo: Computed CAMB cosmology.
+        a: Increasing scale factor grid ending at unity.
+        growth_k: Reference wavenumber in inverse Mpc.
+
+    Returns:
+        Background and growth dictionaries for CCL calculator mode.
+    """
+    z = 1.0 / a[::-1] - 1.0
+
+    delta = cosmo.get_redshift_evolution(
+        growth_k,
+        z,
+        vars=["delta_tot"],
+    )[:, 0]
+
+    growth = (delta / delta[0])[::-1]
+
+    growth_rate = CubicSpline(
+        np.log(a),
+        np.log(growth),
+    ).derivative()(np.log(a))
+
+    background = {
+        "a": a,
+        "chi": cosmo.comoving_radial_distance(z)[::-1],
+        "h_over_h0": (cosmo.hubble_parameter(z) / cosmo.Params.H0)[::-1],
+    }
+
+    growth_data = {
+        "a": a,
+        "growth_factor": growth,
+        "growth_rate": growth_rate,
+    }
+
+    return background, growth_data

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Unify halo model calculations across CCL, CAMB and CLASS.
+- Preserve external matter power spectra and their normalization.
+- Support standard thermal massive neutrinos in halo model adapters.
+- Separate matter power extraction from combined cosmological inputs.
+
 - Add CAMB and CLASS support for LA and NLA models.
 - Add backend-independent TATT spectra for CCL, CAMB and CLASS.
 - Add standalone TA and TT models using the shared TATT backend.

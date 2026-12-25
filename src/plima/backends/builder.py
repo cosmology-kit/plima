@@ -16,11 +16,10 @@ from plima.backends.ccl import (
     make_ccl_alignment_power_spectra,
     to_pk2d,
 )
-from plima.backends.ccl_halo_model import make_ccl_halo_model_power_spectra
 from plima.backends.classy import matter_inputs as class_inputs
+from plima.backends.halo_model import make_halo_model_power_spectra
 from plima.backends.tatt import make_tatt_power_spectra
 from plima.models.model_registry import get_model
-from plima.utils.converters import redshift_to_scale_factor
 
 __all__ = ["ia_power_spectra"]
 
@@ -70,11 +69,13 @@ def ia_power_spectra(
             raise ValueError("CCL requires at least four points per grid.")
 
     if model == "halo_model":
-        if backend != "ccl":
-            raise ValueError(f"{model!r} currently requires CCL.")
-
-        a = redshift_to_scale_factor(z[::-1])
-        return make_ccl_halo_model_power_spectra(cosmo, k=k, a=a, **kwargs)
+        return make_halo_model_power_spectra(
+            cosmo,
+            k=k,
+            z=z,
+            backend=backend,
+            **kwargs,
+        )
 
     if model in ("ta", "tt", "tatt"):
         spectra = make_tatt_power_spectra(

@@ -1,4 +1,4 @@
-"""CLASS power spectra for linear and nonlinear intrinsic alignments."""
+"""Cosmological inputs from CLASS."""
 
 from __future__ import annotations
 
@@ -13,7 +13,10 @@ if TYPE_CHECKING:
     from classy import Class
 
 __all__ = [
+    "background_inputs",
+    "cosmology_parameters",
     "matter_inputs",
+    "matter_power_grid",
 ]
 
 
@@ -40,6 +43,34 @@ def matter_inputs(
         [cosmo.scale_independent_growth_factor(float(zz)) for zz in z]
     )
 
+    matter_power = matter_power_grid(
+        cosmo,
+        k=k,
+        z=z,
+        nonlinear=nonlinear,
+    )
+
+    return matter_power, growth, cosmo.Omega_m()
+
+
+def matter_power_grid(
+    cosmo: Class,
+    *,
+    k: ArrayLike,
+    z: ArrayLike,
+    nonlinear: bool,
+) -> FloatArray:
+    """Extract the matter power spectrum on a validated grid.
+
+    Args:
+        cosmo: Computed cosmology.
+        k: Wavenumbers in inverse Mpc.
+        z: Redshifts.
+        nonlinear: Whether to use nonlinear matter power.
+
+    Returns:
+        Matter power in Mpc cubed with shape (n_z, n_k).
+    """
     k_grid = np.broadcast_to(k, (z.size, k.size)).copy()
 
     matter_power = cosmo.get_pk_all(
@@ -49,4 +80,116 @@ def matter_inputs(
         interpolation="accurate",
     )
 
-    return matter_power, growth, cosmo.Omega_m()
+    return matter_power
+
+
+def cosmology_parameters(cosmo: Class) -> dict[str, float | list[float]]:
+    """Extract cosmological parameters for CCL calculator mode.
+
+    Args:
+        cosmo: Computed CLASS cosmology.
+
+    Returns:
+        Cosmological parameters in CCL conventions.
+
+    Raises:
+        ValueError: If the cosmology cannot be translated faithfully.
+    """
+    count = int(cosmo.pars.get("N_ncdm", 0))
+    masses = 0.0
+    temperature = 0.71611
+
+    if count:
+        if "m_ncdm" not in cosmo.pars:
+            raise ValueError("Explicit CLASS neutrino masses are required.")
+
+        masses = [
+            float(value) for value in str(cosmo.pars["m_ncdm"]).split(",")
+        ]
+
+        temperatures = [
+            float(value)
+            for value in str(cosmo.pars.get("T_ncdm", "0.71611")).split(",")
+        ]
+
+        if len(masses) != count:
+            raise ValueError("Inconsistent CLASS neutrino masses.")
+
+        if not np.allclose(temperatures, temperatures[0], rtol=1e-8):
+            raise ValueError(
+                "Unequal neutrino temperatures are not supported."
+            )
+
+        temperature = temperatures[0]
+
+        for name, default in (
+            ("deg_ncdm", "1"),
+            ("ksi_ncdm", "0"),
+            ("use_ncdm_psd_files", "0"),
+        ):
+            values = [
+                float(value)
+                for value in str(cosmo.pars.get(name, default)).split(",")
+            ]
+
+            if not np.allclose(values, float(default)):
+                raise ValueError(
+                    f"Unsupported CLASS neutrino configuration: {name}."
+                )
+
+    if cosmo.Omega_fld() != 0.0 and cosmo.Omega_Lambda() != 0.0:
+        raise ValueError(
+            "Mixed cosmological constant and fluid dark energy "
+            "are not supported by the halo model adapter."
+        )
+
+    return {
+        "Omega_c": cosmo.Omega_cdm(),
+        "Omega_b": cosmo.Omega_b(),
+        "Omega_k": cosmo.Omega_k(),
+        "Omega_g": cosmo.Omega_g(),
+        "h": cosmo.h(),
+        "n_s": cosmo.n_s(),
+        "A_s": cosmo.get_current_derived_parameters(["A_s"])["A_s"],
+        "Neff": cosmo.Neff(),
+        "T_CMB": cosmo.T_cmb(),
+        "m_nu": masses,
+        "T_ncdm": temperature,
+        "w0": float(cosmo.pars.get("w0_fld", -1.0)),
+        "wa": float(cosmo.pars.get("wa_fld", 0.0)),
+    }
+
+
+def background_inputs(
+    cosmo: Class,
+    *,
+    a: FloatArray,
+) -> tuple[dict[str, FloatArray], dict[str, FloatArray]]:
+    """Extract background and growth quantities from CLASS.
+
+    Args:
+        cosmo: Computed CLASS cosmology.
+        a: Increasing scale factor grid ending at unity.
+
+    Returns:
+        Background and growth dictionaries for CCL calculator mode.
+    """
+    z = 1.0 / a - 1.0
+
+    background = {
+        "a": a,
+        "chi": np.asarray(cosmo.comoving_distance(z)),
+        "h_over_h0": np.asarray(cosmo.Hubble(z) / cosmo.Hubble(0.0)),
+    }
+
+    growth_data = {
+        "a": a,
+        "growth_factor": np.array(
+            [cosmo.scale_independent_growth_factor(float(zz)) for zz in z]
+        ),
+        "growth_rate": np.array(
+            [cosmo.scale_independent_growth_factor_f(float(zz)) for zz in z]
+        ),
+    }
+
+    return background, growth_data
