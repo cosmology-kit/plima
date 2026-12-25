@@ -7,12 +7,13 @@ import pyccl as ccl
 import pyccl.nl_pt as pt
 import pytest
 
+from plima import register_ia_model
+from plima.models import model_registry
 from plima.models.tatt import (
     ta_amplitudes,
     tatt_amplitudes,
     tatt_normalized_coefficients,
     tt_amplitudes,
-    unity_ia_bias,
 )
 from plima.utils.constants import C1_RHO_CRITICAL, DEFAULT_PIVOT_REDSHIFT
 
@@ -267,19 +268,6 @@ def test_tatt_normalized_coefficients_rejects_invalid_normalization_parameters(
         )
 
 
-@pytest.mark.parametrize(
-    ("bad_z", "match"),
-    [
-        ([0.0, np.nan], "z must contain only finite values."),
-        ([0.0, -1.0], "z must contain only values greater than -1.0."),
-    ],
-)
-def test_unity_ia_bias_rejects_invalid_redshift(bad_z, match: str) -> None:
-    """Tests that unity IA bias rejects invalid redshift values."""
-    with pytest.raises(ValueError, match=match):
-        unity_ia_bias(bad_z)
-
-
 @pytest.mark.parametrize("sign", [1.0, -1.0, 0.0])
 @pytest.mark.parametrize("omega_squared", [False, True])
 def test_tatt_normalization_matches_ccl(
@@ -402,3 +390,33 @@ def test_restricted_tatt_parameters(
             model=model,
             **options,
         )
+
+
+def test_registered_custom_tatt_model(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Tests that registered TATT models need no hardcoded dispatch."""
+    monkeypatch.setattr(
+        model_registry,
+        "MODEL_REGISTRY",
+        model_registry.MODEL_REGISTRY.copy(),
+    )
+
+    register_ia_model("custom_tatt", family="tatt")(tatt_amplitudes)
+
+    z = np.linspace(0.0, 2.0, 16)
+    options = {
+        "growth_factor": np.ones_like(z),
+        "omega_m": 0.3,
+        "a1": 1.5,
+        "a2": -0.5,
+        "a1delta": 0.3,
+    }
+
+    actual = tatt_normalized_coefficients(z, model="custom_tatt", **options)
+    expected = tatt_normalized_coefficients(z, model="tatt", **options)
+
+    assert actual.keys() == expected.keys()
+
+    for name in expected:
+        np.testing.assert_array_equal(actual[name], expected[name])

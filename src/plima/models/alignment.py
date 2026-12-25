@@ -12,7 +12,11 @@ from typing import Any
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
-from plima.models.model_registry import get_model, register_ia_model
+from plima.models.model_registry import (
+    get_model,
+    get_model_family,
+    register_ia_model,
+)
 from plima.utils.constants import (
     C1_RHO_CRITICAL,
     DEFAULT_HIGH_Z_PIVOT_REDSHIFT,
@@ -36,13 +40,11 @@ __all__ = [
     "red_fraction_from_lumfunc",
     "alignment_lf_amplitude",
     "alignment_response",
-    "p_delta_i",
-    "p_ii",
 ]
 
 
-@register_ia_model("la")
-@register_ia_model("nla")
+@register_ia_model("la", family="la")
+@register_ia_model("nla", family="nla")
 def alignment_amplitude(
     z: ArrayLike,
     *,
@@ -65,8 +67,8 @@ def alignment_amplitude(
     return np.full_like(z, float(a_ia), dtype=np.float64)
 
 
-@register_ia_model("la_z")
-@register_ia_model("nla_z")
+@register_ia_model("la_z", family="la")
+@register_ia_model("nla_z", family="nla")
 def alignment_z_amplitude(
     z: ArrayLike,
     *,
@@ -106,8 +108,8 @@ def alignment_z_amplitude(
     return a_ia + b_ia * (scale_factor / pivot_scale_factor - 1.0)
 
 
-@register_ia_model("la_m")
-@register_ia_model("nla_m")
+@register_ia_model("la_m", family="la")
+@register_ia_model("nla_m", family="nla")
 def alignment_mass_amplitude(
     *,
     a_ia: float,
@@ -182,82 +184,6 @@ def alignment_response(
     return -amplitude * prefactor
 
 
-def p_delta_i(
-    matter_power: ArrayLike,
-    growth_factor: ArrayLike,
-    omega_m: float,
-    *,
-    amplitude: ArrayLike | float,
-    c1_rho_critical: float = C1_RHO_CRITICAL,
-) -> NDArray[np.float64]:
-    """Return the matter intrinsic power spectrum.
-
-    Args:
-        matter_power: Matter power spectrum values.
-        growth_factor: Linear growth factor evaluated consistently with
-            ``matter_power``.
-        omega_m: Present day matter density fraction.
-        amplitude: IA amplitude. This may be a scalar or an array matching
-            ``matter_power``.
-        c1_rho_critical: Conventional IA normalization ``C1 * rho_crit``.
-
-    Returns:
-        Matter intrinsic power spectrum predicted by the alignment model.
-
-    Raises:
-        ValueError: If any matter power value is not finite.
-        ValueError: If any growth factor value is not positive.
-    """
-    matter_power = as_finite_float_array(matter_power, name="matter_power")
-
-    response = alignment_response(
-        growth_factor,
-        omega_m,
-        amplitude=amplitude,
-        c1_rho_critical=c1_rho_critical,
-    )
-
-    return response * matter_power
-
-
-def p_ii(
-    matter_power: ArrayLike,
-    growth_factor: ArrayLike,
-    omega_m: float,
-    *,
-    amplitude: ArrayLike | float,
-    c1_rho_critical: float = C1_RHO_CRITICAL,
-) -> NDArray[np.float64]:
-    """Return the intrinsic intrinsic power spectrum.
-
-    Args:
-        matter_power: Matter power spectrum values.
-        growth_factor: Linear growth factor evaluated consistently with
-            ``matter_power``.
-        omega_m: Present day matter density fraction.
-        amplitude: IA amplitude. This may be a scalar or an array matching
-            ``matter_power``.
-        c1_rho_critical: Conventional IA normalization ``C1 * rho_crit``.
-
-    Returns:
-        Intrinsic intrinsic power spectrum predicted by the alignment model.
-
-    Raises:
-        ValueError: If any matter power value is not finite.
-        ValueError: If any growth factor value is not positive.
-    """
-    matter_power = as_finite_float_array(matter_power, name="matter_power")
-
-    response = alignment_response(
-        growth_factor,
-        omega_m,
-        amplitude=amplitude,
-        c1_rho_critical=c1_rho_critical,
-    )
-
-    return response**2 * matter_power
-
-
 def red_fraction_from_lumfunc(
     z: ArrayLike,
     *,
@@ -308,8 +234,8 @@ def red_fraction_from_lumfunc(
     return fraction
 
 
-@register_ia_model("la_lf")
-@register_ia_model("nla_lf")
+@register_ia_model("la_lf", family="la")
+@register_ia_model("nla_lf", family="nla")
 def alignment_lf_amplitude(
     z: ArrayLike,
     luminosity_weighted_average: ArrayLike,
@@ -389,7 +315,7 @@ def ia_amplitude(
     """
     function = get_model(model)
 
-    if not getattr(function, "_plima_amplitude", False):
+    if get_model_family(model) not in ("la", "nla"):
         raise ValueError(f"Model {model!r} requires explicit power spectra.")
 
     amplitude = function(**kwargs)

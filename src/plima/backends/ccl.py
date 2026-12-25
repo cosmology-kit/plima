@@ -8,81 +8,26 @@ import numpy as np
 import pyccl as ccl
 from numpy.typing import ArrayLike
 
-from plima.backends.alignment import (
-    alignment_grid,
-    alignment_power_spectra,
+from plima.backends import camb, classy
+from plima.utils.converters import (
+    redshift_to_scale_factor,
+    scale_factor_to_redshift,
 )
-from plima.backends.camb import (
-    background_inputs as camb_background,
-)
-from plima.backends.camb import (
-    cosmology_parameters as camb_parameters,
-)
-from plima.backends.camb import matter_power_grid as camb_power
-from plima.backends.classy import (
-    background_inputs as class_background,
-)
-from plima.backends.classy import (
-    cosmology_parameters as class_parameters,
-)
-from plima.backends.classy import matter_power_grid as class_power
-from plima.models.tatt import unity_ia_bias
-from plima.utils.converters import redshift_to_scale_factor
 from plima.utils.types import FloatArray
 from plima.utils.validators import (
     as_finite_float_array,
     validate_greater_than,
+    validate_grid,
 )
 
 __all__ = [
     "make_cosmology_calculator",
-    "make_ccl_alignment_power_spectra",
     "make_ccl_ia_only_wl_tracer",
     "matter_inputs",
+    "pk2d_from_array",
+    "power_grid",
     "to_pk2d",
 ]
-
-
-def make_ccl_alignment_power_spectra(
-    cosmo: ccl.Cosmology,
-    *,
-    k: ArrayLike,
-    z: ArrayLike,
-    amplitude: ArrayLike | float,
-    nonlinear: bool = True,
-) -> dict[str, ccl.Pk2D]:
-    """Return intrinsic alignment power spectra as CCL objects.
-
-    Args:
-        cosmo: CCL cosmology.
-        k: Increasing wavenumbers in inverse Mpc.
-        z: Increasing redshift grid.
-        amplitude: Scalar or redshift dependent alignment amplitude.
-        nonlinear: Whether to use nonlinear matter power.
-
-    Returns:
-        Matter intrinsic and intrinsic intrinsic CCL power spectra.
-
-    Raises:
-        ValueError: If the grids or amplitudes are invalid.
-    """
-    k, z = alignment_grid(k, z)
-
-    if k.size < 4 or z.size < 4:
-        raise ValueError("CCL requires at least four points per grid.")
-
-    matter_power, growth, omega_m = matter_inputs(
-        cosmo, k=k, z=z, nonlinear=nonlinear
-    )
-
-    spectra = alignment_power_spectra(
-        matter_power,
-        growth,
-        omega_m,
-        amplitude=amplitude,
-    )
-
-    return to_pk2d(spectra, k=k, z=z)
 
 
 def matter_inputs(
@@ -115,6 +60,85 @@ def matter_inputs(
     )
 
 
+def pk2d_from_array(
+    *,
+    k: FloatArray,
+    a: FloatArray,
+    pk: FloatArray,
+) -> ccl.Pk2D:
+    """Construct a CCL power spectrum from numerical values.
+
+    Args:
+        k: Increasing wavenumbers in inverse Mpc.
+        a: Increasing scale factors.
+        pk: Power spectrum with shape (n_a, n_k).
+
+    Returns:
+        CCL power spectrum with non-logarithmic power values.
+
+    Raises:
+        ValueError: If the power grid has invalid shape or values.
+    """
+    pk = np.asarray(pk, dtype=np.float64)
+
+    expected_shape = (a.size, k.size)
+    if pk.shape != expected_shape:
+        msg = f"pk must have shape {expected_shape}, got {pk.shape}."
+        raise ValueError(msg)
+
+    if not np.all(np.isfinite(pk)):
+        msg = "pk must contain only finite values."
+        raise ValueError(msg)
+
+    return ccl.Pk2D(
+        a_arr=a,
+        lk_arr=np.log(k),
+        pk_arr=pk,
+        is_logp=False,
+    )
+
+
+def power_grid(
+    values: ArrayLike,
+    *,
+    k: FloatArray,
+    a: FloatArray,
+    name: str,
+) -> FloatArray:
+    """Normalize a numerical power spectrum grid.
+
+    Args:
+        values: Power spectrum values.
+        k: Wavenumber grid.
+        a: Scale factor grid.
+        name: Input name used in validation errors.
+
+    Returns:
+        Finite power grid with shape (n_a, n_k).
+
+    Raises:
+        ValueError: If the grid has invalid shape or values.
+    """
+    grid = np.asarray(values, dtype=np.float64)
+
+    expected_shape = (a.size, k.size)
+    transposed_shape = (k.size, a.size)
+
+    if grid.shape == expected_shape:
+        output = grid
+    elif grid.shape == transposed_shape:
+        output = grid.T
+    else:
+        msg = f"{name} must have shape {expected_shape}, got {grid.shape}."
+        raise ValueError(msg)
+
+    if not np.all(np.isfinite(output)):
+        msg = f"{name} must contain only finite values."
+        raise ValueError(msg)
+
+    return output
+
+
 def to_pk2d(
     spectra: dict[str, FloatArray],
     *,
@@ -134,12 +158,7 @@ def to_pk2d(
     a = redshift_to_scale_factor(z[::-1])
 
     return {
-        name: ccl.Pk2D(
-            a_arr=a,
-            lk_arr=np.log(k),
-            pk_arr=power[::-1],
-            is_logp=False,
-        )
+        name: pk2d_from_array(k=k, a=a, pk=power[::-1])
         for name, power in spectra.items()
     }
 
@@ -181,7 +200,7 @@ def make_ccl_ia_only_wl_tracer(
         cosmo,
         dndz=(z, nz),
         has_shear=False,
-        ia_bias=unity_ia_bias(z),
+        ia_bias=(z, np.ones_like(z)),
         use_A_ia=False,
     )
 
@@ -228,7 +247,7 @@ def make_cosmology_calculator(
     if backend not in ("camb", "class"):
         raise ValueError(f"Unsupported calculator backend: {backend!r}.")
 
-    k, z = alignment_grid(k, z)
+    k, z = validate_grid(k, z)
 
     if z[0] < 0.0:
         raise ValueError("Halo model redshifts must be non-negative.")
@@ -255,12 +274,12 @@ def make_cosmology_calculator(
     )
 
     a_power = np.geomspace(
-        1.0 / (1.0 + max(z[-1], 0.01)),
+        redshift_to_scale_factor(max(z[-1], 0.01)),
         1.0,
         na,
     )
 
-    z_power = 1.0 / a_power[::-1] - 1.0
+    z_power = scale_factor_to_redshift(a_power[::-1])
 
     a_background = np.geomspace(
         min(1e-4, a_power[0]),
@@ -268,25 +287,17 @@ def make_cosmology_calculator(
         na_background,
     )
 
-    if backend == "camb":
-        parameters = camb_parameters(cosmo)
-        background, growth = camb_background(
-            cosmo,
-            a=a_background,
-            growth_k=growth_k,
-        )
-        power = camb_power
-        omega_m = sum(
-            cosmo.get_Omega(component) for component in ("cdm", "baryon", "nu")
-        )
-    else:
-        parameters = class_parameters(cosmo)
-        background, growth = class_background(
-            cosmo,
-            a=a_background,
-        )
-        power = class_power
-        omega_m = cosmo.Omega_m()
+    adapter = camb if backend == "camb" else classy
+    options = {"growth_k": growth_k} if backend == "camb" else {}
+
+    parameters = adapter.cosmology_parameters(cosmo)
+    background, growth = adapter.background_inputs(
+        cosmo,
+        a=a_background,
+        **options,
+    )
+    omega_m = adapter.omega_m(cosmo)
+    power = adapter.matter_power_grid
 
     linear_power = power(
         cosmo,

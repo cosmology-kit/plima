@@ -9,15 +9,13 @@ from fastpt import FASTPT
 from numpy.typing import ArrayLike
 from scipy.interpolate import CubicSpline
 
-from plima.backends.alignment import alignment_grid
-from plima.backends.camb import matter_inputs as camb_inputs
-from plima.backends.ccl import matter_inputs as ccl_inputs
-from plima.backends.classy import matter_inputs as class_inputs
+from plima.backends import BACKENDS
 from plima.models.tatt import tatt_normalized_coefficients
 from plima.utils.types import FloatArray
 from plima.utils.validators import (
     as_finite_float_array,
-    validate_non_negative,
+    validate_grid,
+    validate_matter_inputs,
     validate_positive,
 )
 
@@ -172,28 +170,7 @@ def tatt_power_spectra(
     Raises:
         ValueError: If the input arrays have incompatible shapes.
     """
-    matter_power = as_finite_float_array(
-        matter_power,
-        name="matter_power",
-    )
-    growth = as_finite_float_array(
-        growth_factor,
-        name="growth_factor",
-    )
-
-    validate_positive(growth, name="growth_factor")
-    validate_non_negative(matter_power, name="matter_power")
-
-    if (
-        matter_power.ndim != 2
-        or growth.ndim != 1
-        or matter_power.shape[0] != growth.size
-        or matter_power.size == 0
-    ):
-        raise ValueError(
-            "Expected matter_power with shape (n_z, n_k) "
-            "and growth_factor with shape (n_z,)."
-        )
+    matter_power, growth = validate_matter_inputs(matter_power, growth_factor)
 
     nk = matter_power.shape[1]
 
@@ -381,7 +358,7 @@ def make_tatt_power_spectra(
     Returns:
         Power spectrum arrays with shape (n_z, n_k) in Mpc cubed.
     """
-    k, z = alignment_grid(k, z)
+    k, z = validate_grid(k, z)
 
     if matter_power_kind not in ("linear", "nonlinear", "pt"):
         raise ValueError("matter_power_kind must be linear, nonlinear, or pt.")
@@ -393,16 +370,10 @@ def make_tatt_power_spectra(
     if not np.isfinite(n_exp_cutoff) or n_exp_cutoff <= 0:
         raise ValueError("n_exp_cutoff must be finite and positive.")
 
-    backends = {
-        "ccl": ccl_inputs,
-        "camb": camb_inputs,
-        "class": class_inputs,
-    }
-
-    if backend not in backends:
+    if backend not in BACKENDS:
         raise ValueError(f"Unsupported backend {backend!r}.")
 
-    inputs = backends[backend]
+    inputs = BACKENDS[backend].matter_inputs
     options = {"growth_k": growth_k} if backend == "camb" else {}
 
     k_pt = tatt_grid(

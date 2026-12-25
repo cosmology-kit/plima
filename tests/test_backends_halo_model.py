@@ -8,17 +8,18 @@ import numpy as np
 import pyccl as ccl
 import pytest
 
-from plima import ia_power_spectra
+from plima import ia_power_spectra, register_ia_model
+from plima.backends.ccl import pk2d_from_array, power_grid
 from plima.backends.halo_model import (
-    _evaluate_pk2d_grid,
     _halo_model_power_spectra,
-    _pk2d_from_array,
-    _power_grid,
     halo_model_central_response,
     halo_model_power_components,
     halo_model_windowed_power_spectra,
 )
+from plima.models import model_registry
+from plima.models.halo_model import halo_model_ia_parameters
 from plima.utils.constants import C1_RHO_CRITICAL
+from plima.utils.types import FloatArray
 
 
 @pytest.fixture
@@ -58,15 +59,15 @@ def dummy_ia_power_spectra(
     three = 3.0 * one
 
     return {
-        "ii_1h_ss": _pk2d_from_array(k=k, a=a, pk=one),
-        "ii_2h_ss": _pk2d_from_array(k=k, a=a, pk=two),
-        "ii_2h_cs": _pk2d_from_array(k=k, a=a, pk=two),
-        "ii_2h_cc": _pk2d_from_array(k=k, a=a, pk=two),
-        "ii_total": _pk2d_from_array(k=k, a=a, pk=three),
-        "gi_1h_s": _pk2d_from_array(k=k, a=a, pk=one),
-        "gi_2h_s": _pk2d_from_array(k=k, a=a, pk=two),
-        "gi_2h_c": _pk2d_from_array(k=k, a=a, pk=two),
-        "gi_total": _pk2d_from_array(k=k, a=a, pk=three),
+        "ii_1h_ss": pk2d_from_array(k=k, a=a, pk=one),
+        "ii_2h_ss": pk2d_from_array(k=k, a=a, pk=two),
+        "ii_2h_cs": pk2d_from_array(k=k, a=a, pk=two),
+        "ii_2h_cc": pk2d_from_array(k=k, a=a, pk=two),
+        "ii_total": pk2d_from_array(k=k, a=a, pk=three),
+        "gi_1h_s": pk2d_from_array(k=k, a=a, pk=one),
+        "gi_2h_s": pk2d_from_array(k=k, a=a, pk=two),
+        "gi_2h_c": pk2d_from_array(k=k, a=a, pk=two),
+        "gi_total": pk2d_from_array(k=k, a=a, pk=three),
     }
 
 
@@ -113,9 +114,9 @@ def test_pk2d_from_array_evaluates_input_grid(
     """Tests that a Pk2D object can be built from an input grid."""
     pk = np.outer(a, k**2)
 
-    pk2d = _pk2d_from_array(k=k, a=a, pk=pk)
+    pk2d = pk2d_from_array(k=k, a=a, pk=pk)
 
-    values = _evaluate_pk2d_grid(pk2d, k=k, a=a, name="pk")
+    values = power_grid(pk2d(k, a), k=k, a=a, name="pk")
 
     np.testing.assert_allclose(values, pk, rtol=1.0e-6, atol=1.0e-12)
 
@@ -128,7 +129,7 @@ def test_pk2d_from_array_rejects_wrong_shape(
     pk = np.ones((k.size, a.size + 1))
 
     with pytest.raises(ValueError, match="pk"):
-        _pk2d_from_array(k=k, a=a, pk=pk)
+        pk2d_from_array(k=k, a=a, pk=pk)
 
 
 def test_power_grid_accepts_expected_shape(
@@ -138,7 +139,7 @@ def test_power_grid_accepts_expected_shape(
     """Tests that power grid validation accepts the expected orientation."""
     values = np.ones((a.size, k.size))
 
-    grid = _power_grid(values, k=k, a=a, name="values")
+    grid = power_grid(values, k=k, a=a, name="values")
 
     np.testing.assert_allclose(grid, values)
 
@@ -152,7 +153,7 @@ def test_power_grid_accepts_transposed_shape(
         k.size, a.size
     )
 
-    grid = _power_grid(values, k=k, a=a, name="values")
+    grid = power_grid(values, k=k, a=a, name="values")
 
     np.testing.assert_allclose(grid, values.T)
 
@@ -165,7 +166,7 @@ def test_power_grid_rejects_wrong_shape(
     values = np.ones((a.size + 1, k.size + 1))
 
     with pytest.raises(ValueError, match="values"):
-        _power_grid(values, k=k, a=a, name="values")
+        power_grid(values, k=k, a=a, name="values")
 
 
 def test_halo_model_power_components_returns_expected_keys(
@@ -196,7 +197,7 @@ def test_halo_model_power_components_returns_expected_keys(
     }
 
     for pk2d in spectra.values():
-        values = _evaluate_pk2d_grid(pk2d, k=k, a=a, name="spectrum")
+        values = power_grid(pk2d(k, a), k=k, a=a, name="spectrum")
         assert values.shape == (a.size, k.size)
         assert np.all(np.isfinite(values))
 
@@ -264,7 +265,7 @@ def test_halo_model_windowed_power_spectra_returns_expected_keys(
     }
 
     for pk2d in spectra.values():
-        values = _evaluate_pk2d_grid(pk2d, k=k, a=a, name="spectrum")
+        values = power_grid(pk2d(k, a), k=k, a=a, name="spectrum")
         assert values.shape == (a.size, k.size)
         assert np.all(np.isfinite(values))
 
@@ -416,7 +417,7 @@ def test__halo_model_power_spectra(
     )
 
 
-def test_evaluate_pk2d_grid_rejects_nonfinite_values(
+def test_power_grid_rejects_nonfinite_values(
     k: np.ndarray,
     a: np.ndarray,
 ) -> None:
@@ -431,7 +432,7 @@ def test_evaluate_pk2d_grid_rejects_nonfinite_values(
             return values
 
     with pytest.raises(ValueError, match="bad_pk"):
-        _evaluate_pk2d_grid(BadPk2D(), k=k, a=a, name="bad_pk")
+        power_grid(BadPk2D()(k, a), k=k, a=a, name="bad_pk")
 
 
 def test_pk2d_from_array_rejects_nonfinite_values(
@@ -443,7 +444,7 @@ def test_pk2d_from_array_rejects_nonfinite_values(
     pk[0, 0] = np.nan
 
     with pytest.raises(ValueError, match="pk"):
-        _pk2d_from_array(k=k, a=a, pk=pk)
+        pk2d_from_array(k=k, a=a, pk=pk)
 
 
 def test_halo_model_central_response_rejects_scalar_scale_factor(
@@ -925,4 +926,98 @@ def test_halo_model_full_rejects_windowing_scales(
             z=1.0 / a[::-1] - 1.0,
             prescription="full",
             **{name: 2.0},
+        )
+
+
+@pytest.mark.parametrize("prescription", ["full", "windowed"])
+def test_registered_custom_halo_model(
+    cosmo: ccl.Cosmology,
+    k: np.ndarray,
+    a: np.ndarray,
+    monkeypatch: pytest.MonkeyPatch,
+    prescription: str,
+) -> None:
+    """Tests that registered halo models are evaluated exactly once."""
+    monkeypatch.setattr(
+        model_registry,
+        "MODEL_REGISTRY",
+        model_registry.MODEL_REGISTRY.copy(),
+    )
+
+    calls = []
+
+    @register_ia_model("custom_halo", family="halo_model")
+    def custom_model(z: FloatArray) -> dict[str, FloatArray]:
+        calls.append(z.copy())
+        return halo_model_ia_parameters(
+            z,
+            a_ia=1.7,
+            a1h=0.002,
+            b=-1.8,
+            eta_ia=0.5,
+            eta_1h=0.7,
+        )
+
+    z = 1.0 / a[::-1] - 1.0
+
+    actual = ia_power_spectra(
+        cosmo,
+        "custom_halo",
+        k=k,
+        z=z,
+        prescription=prescription,
+    )
+
+    expected = ia_power_spectra(
+        cosmo,
+        "halo_model",
+        k=k,
+        z=z,
+        prescription=prescription,
+        a_ia=1.7,
+        a1h=0.002,
+        b=-1.8,
+        eta_ia=0.5,
+        eta_1h=0.7,
+    )
+
+    assert len(calls) == 1
+    np.testing.assert_allclose(calls[0], z[::-1])
+
+    assert actual.keys() == expected.keys()
+
+    for name in expected:
+        np.testing.assert_allclose(
+            actual[name](k, a),
+            expected[name](k, a),
+            rtol=1e-10,
+            atol=1e-12,
+        )
+
+
+def test_halo_model_rejects_evolving_satellite_slope(
+    cosmo: ccl.Cosmology,
+    k: np.ndarray,
+    a: np.ndarray,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Tests that unsupported evolving satellite slopes are rejected."""
+    monkeypatch.setattr(
+        model_registry,
+        "MODEL_REGISTRY",
+        model_registry.MODEL_REGISTRY.copy(),
+    )
+
+    @register_ia_model("evolving_slope", family="halo_model")
+    def custom_model(z: FloatArray) -> dict[str, FloatArray]:
+        parameters = halo_model_ia_parameters(z)
+        parameters["b"] = -2.0 + 0.1 * z
+        return parameters
+
+    with pytest.raises(ValueError, match="b must be constant"):
+        ia_power_spectra(
+            cosmo,
+            "evolving_slope",
+            k=k,
+            z=1.0 / a[::-1] - 1.0,
         )

@@ -2,7 +2,12 @@
 
 import pytest
 
-from plima import get_model, list_models
+from plima import (
+    get_model,
+    get_model_family,
+    list_models,
+    register_ia_model,
+)
 from plima.models import model_registry
 
 
@@ -57,3 +62,16 @@ def test_unknown_model() -> None:
     """Tests that unknown models raise a helpful error."""
     with pytest.raises(KeyError, match="Unknown model"):
         get_model("unknown")
+
+
+def test_shared_function_families() -> None:
+    """Tests that model families belong to names rather than functions."""
+    assert get_model("la") is get_model("nla")
+    assert get_model_family("la") == "la"
+    assert get_model_family("nla") == "nla"
+
+
+def test_invalid_family() -> None:
+    """Tests that unknown spectrum families are rejected."""
+    with pytest.raises(ValueError, match="Unknown spectrum family"):
+        register_ia_model("example", family="unknown")

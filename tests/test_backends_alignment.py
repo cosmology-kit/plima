@@ -4,17 +4,20 @@ import numpy as np
 import pytest
 from numpy.typing import ArrayLike
 
+from plima import register_ia_model
 from plima.backends.alignment import (
-    alignment_grid,
     alignment_power_spectra,
     resolve_alignment_model,
 )
+from plima.models import model_registry
 from plima.utils.constants import C1_RHO_CRITICAL
+from plima.utils.types import FloatArray
+from plima.utils.validators import validate_grid
 
 
-def test_alignment_grid() -> None:
+def test_validate_grid() -> None:
     """Tests that valid grids are returned without reordering."""
-    k, z = alignment_grid([0.01, 0.1, 1.0], [0.0, 0.5])
+    k, z = validate_grid([0.01, 0.1, 1.0], [0.0, 0.5])
 
     np.testing.assert_array_equal(k, [0.01, 0.1, 1.0])
     np.testing.assert_array_equal(z, [0.0, 0.5])
@@ -40,13 +43,13 @@ def test_invalid_grid(values: ArrayLike, axis: str) -> None:
     grids[axis] = values
 
     with pytest.raises(ValueError, match=axis):
-        alignment_grid(**grids)
+        validate_grid(**grids)
 
 
 def test_zero_wavenumber() -> None:
     """Tests that zero wavenumbers are rejected."""
     with pytest.raises(ValueError, match="k"):
-        alignment_grid([0.0, 1.0], [0.0, 1.0])
+        validate_grid([0.0, 1.0], [0.0, 1.0])
 
 
 @pytest.mark.parametrize(
@@ -117,3 +120,31 @@ def test_resolve_alignment_model(family: str, suffix: str) -> None:
 
     assert nonlinear == (family == "nla")
     np.testing.assert_array_equal(actual, amplitude)
+
+
+@pytest.mark.parametrize("family", ["la", "nla"])
+@pytest.mark.parametrize("with_redshift", [True, False])
+def test_custom_alignment_model(
+    monkeypatch: pytest.MonkeyPatch,
+    family: str,
+    with_redshift: bool,
+) -> None:
+    """Tests that new models resolve without hardcoded names."""
+    monkeypatch.setattr(model_registry, "MODEL_REGISTRY", {})
+
+    if with_redshift:
+
+        @register_ia_model("custom", family=family)
+        def model(z: ArrayLike, *, a_ia: float) -> FloatArray:
+            return np.full_like(z, a_ia)
+    else:
+
+        @register_ia_model("custom", family=family)
+        def model(*, a_ia: float) -> float:
+            return a_ia
+
+    z = np.array([0.0, 0.5, 1.0])
+    nonlinear, amplitude = resolve_alignment_model("custom", z, a_ia=2.0)
+
+    assert nonlinear == (family == "nla")
+    np.testing.assert_array_equal(amplitude, [2.0, 2.0, 2.0])

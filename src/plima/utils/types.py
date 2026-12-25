@@ -6,11 +6,7 @@ from collections.abc import Callable, Mapping
 from typing import Any
 
 import numpy as np
-from numpy.typing import ArrayLike, NDArray
+from numpy.typing import NDArray
 
 FloatArray = NDArray[np.float64]
-InputArray = ArrayLike
-ParameterDict = Mapping[str, Any]
-
-ModelResult = FloatArray | ParameterDict
-ModelFunction = Callable[..., ModelResult]
+ModelFunction = Callable[..., FloatArray | Mapping[str, Any]]

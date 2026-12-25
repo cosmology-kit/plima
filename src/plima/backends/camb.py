@@ -9,6 +9,7 @@ from camb.constants import COBE_CMBTemp, neutrino_mass_fac
 from numpy.typing import ArrayLike
 from scipy.interpolate import CubicSpline
 
+from plima.utils.converters import scale_factor_to_redshift
 from plima.utils.types import FloatArray
 
 if TYPE_CHECKING:
@@ -19,6 +20,8 @@ __all__ = [
     "cosmology_parameters",
     "matter_inputs",
     "matter_power_grid",
+    "growth_factor",
+    "omega_m",
 ]
 
 
@@ -43,31 +46,50 @@ def matter_inputs(
         Matter power in Mpc cubed, normalized growth factor, and
         present day matter density fraction.
     """
-    if not np.isfinite(growth_k) or growth_k <= 0:
-        raise ValueError("growth_k must be finite and positive.")
+    return (
+        matter_power_grid(cosmo, k=k, z=z, nonlinear=nonlinear),
+        growth_factor(cosmo, z=z, growth_k=growth_k),
+        omega_m(cosmo),
+    )
 
-    omega_m = sum(
+
+def omega_m(cosmo: CAMBdata) -> float:
+    """Return the present-day total matter density fraction."""
+    return sum(
         cosmo.get_Omega(component) for component in ("cdm", "baryon", "nu")
     )
 
-    growth_z = np.union1d(0.0, z)
 
+def growth_factor(
+    cosmo: CAMBdata,
+    *,
+    z: ArrayLike,
+    growth_k: float = 0.01,
+) -> FloatArray:
+    """Return normalized linear matter growth from CAMB.
+
+    Args:
+        cosmo: Computed CAMB cosmology.
+        z: Redshift values.
+        growth_k: Reference wavenumber in inverse Mpc.
+
+    Returns:
+        Linear growth normalized at redshift zero.
+
+    Raises:
+        ValueError: If the reference wavenumber is invalid.
+    """
+    if not np.isfinite(growth_k) or growth_k <= 0:
+        raise ValueError("growth_k must be finite and positive.")
+
+    growth_z = np.union1d(0.0, z)
     delta = cosmo.get_redshift_evolution(
         growth_k,
         growth_z,
         vars=["delta_tot"],
     )[:, 0]
 
-    growth = np.interp(z, growth_z, delta / delta[0])
-
-    matter_power = matter_power_grid(
-        cosmo,
-        k=k,
-        z=z,
-        nonlinear=nonlinear,
-    )
-
-    return matter_power, growth, omega_m
+    return np.interp(z, growth_z, delta / delta[0])
 
 
 def matter_power_grid(
@@ -104,9 +126,7 @@ def matter_power_grid(
             "Requested grid lies outside the CAMB matter power range."
         )
 
-    matter_power = power.P(z, k, grid=True)
-
-    return matter_power
+    return power.P(z, k, grid=True)
 
 
 def cosmology_parameters(cosmo: CAMBdata) -> dict[str, float | list[float]]:
@@ -198,15 +218,9 @@ def background_inputs(
     Returns:
         Background and growth dictionaries for CCL calculator mode.
     """
-    z = 1.0 / a[::-1] - 1.0
+    z = scale_factor_to_redshift(a[::-1])
 
-    delta = cosmo.get_redshift_evolution(
-        growth_k,
-        z,
-        vars=["delta_tot"],
-    )[:, 0]
-
-    growth = (delta / delta[0])[::-1]
+    growth = growth_factor(cosmo, z=z, growth_k=growth_k)[::-1]
 
     growth_rate = CubicSpline(
         np.log(a),

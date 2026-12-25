@@ -2,56 +2,24 @@
 
 from __future__ import annotations
 
+from inspect import signature
 from typing import Any
 
 import numpy as np
 from numpy.typing import ArrayLike
 
 from plima.models.alignment import alignment_response, ia_amplitude
+from plima.models.model_registry import get_model, get_model_family
 from plima.utils.types import FloatArray
 from plima.utils.validators import (
     as_finite_float_array,
-    validate_non_negative,
-    validate_positive,
+    validate_matter_inputs,
 )
 
 __all__ = [
-    "alignment_grid",
     "alignment_power_spectra",
     "resolve_alignment_model",
 ]
-
-
-def alignment_grid(
-    k: ArrayLike,
-    z: ArrayLike,
-) -> tuple[FloatArray, FloatArray]:
-    """Validate wavenumber and redshift grids.
-
-    Args:
-        k: Wavenumbers in inverse Mpc.
-        z: Redshifts.
-
-    Returns:
-        Increasing wavenumber and redshift arrays.
-    """
-    k = as_finite_float_array(k, name="k")
-    z = as_finite_float_array(z, name="z")
-
-    validate_positive(k, name="k")
-    validate_non_negative(z, name="z")
-
-    for name, values in (("k", k), ("z", z)):
-        if (
-            values.ndim != 1
-            or values.size == 0
-            or np.any(np.diff(values) <= 0)
-        ):
-            raise ValueError(
-                f"{name} must be a nonempty increasing one-dimensional grid."
-            )
-
-    return k, z
 
 
 def alignment_power_spectra(
@@ -72,22 +40,10 @@ def alignment_power_spectra(
     Returns:
         Matter intrinsic and intrinsic intrinsic power spectrum arrays.
     """
-    matter_power = as_finite_float_array(matter_power, name="matter_power")
-    growth_factor = as_finite_float_array(growth_factor, name="growth_factor")
+    matter_power, growth_factor = validate_matter_inputs(
+        matter_power, growth_factor
+    )
     amplitude = as_finite_float_array(amplitude, name="amplitude")
-
-    validate_non_negative(matter_power, name="matter_power")
-
-    if (
-        matter_power.ndim != 2
-        or growth_factor.ndim != 1
-        or matter_power.shape[0] != growth_factor.size
-        or matter_power.size == 0
-    ):
-        raise ValueError(
-            "Expected matter_power with shape (n_z, n_k) "
-            "and growth_factor with shape (n_z,)."
-        )
 
     amplitude = np.broadcast_to(amplitude, growth_factor.shape)
 
@@ -121,22 +77,13 @@ def resolve_alignment_model(
     Returns:
         Nonlinear matter power flag and alignment amplitude.
     """
-    model = model.strip().lower()
+    family = get_model_family(model)
 
-    if model not in (
-        "la",
-        "la_z",
-        "la_m",
-        "la_lf",
-        "nla",
-        "nla_z",
-        "nla_m",
-        "nla_lf",
-    ):
+    if family not in ("la", "nla"):
         raise ValueError(f"Unsupported alignment model {model!r}.")
 
     if amplitude is None:
-        if not model.endswith("_m"):
+        if "z" in signature(get_model(model)).parameters:
             kwargs["z"] = z
 
         amplitude = ia_amplitude(model, **kwargs)
@@ -147,4 +94,4 @@ def resolve_alignment_model(
 
     amplitude = as_finite_float_array(amplitude, name="amplitude")
 
-    return model.startswith("nla"), np.broadcast_to(amplitude, z.shape)
+    return family == "nla", np.broadcast_to(amplitude, z.shape)

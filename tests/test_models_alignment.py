@@ -11,8 +11,6 @@ from plima.models.alignment import (
     alignment_mass_amplitude,
     alignment_response,
     alignment_z_amplitude,
-    p_delta_i,
-    p_ii,
     red_fraction_from_lumfunc,
 )
 from plima.models.model_registry import (
@@ -207,63 +205,6 @@ def test_response_bad_inputs(
             omega_m,
             amplitude=amplitude,
             c1_rho_critical=c1_rho_critical,
-        )
-
-
-def test_p_delta_i_formula() -> None:
-    """Tests that delta I power is response times matter power."""
-    matter_power = np.array([10.0, 20.0, 30.0])
-    growth_factor = np.array([1.0, 0.8, 0.5])
-    amplitude = np.array([1.0, 2.0, 3.0])
-    omega_m = 0.3
-
-    result = p_delta_i(
-        matter_power,
-        growth_factor,
-        omega_m,
-        amplitude=amplitude,
-    )
-
-    expected = alignment_response(growth_factor, omega_m, amplitude=amplitude)
-    expected *= matter_power
-    np.testing.assert_allclose(result, expected)
-
-
-def test_p_ii_formula() -> None:
-    """Tests that II power is response squared times matter power."""
-    matter_power = np.array([10.0, 20.0, 30.0])
-    growth_factor = np.array([1.0, 0.8, 0.5])
-    amplitude = np.array([1.0, 2.0, 3.0])
-    omega_m = 0.3
-
-    result = p_ii(
-        matter_power,
-        growth_factor,
-        omega_m,
-        amplitude=amplitude,
-    )
-
-    response = alignment_response(growth_factor, omega_m, amplitude=amplitude)
-    expected = response**2 * matter_power
-    np.testing.assert_allclose(result, expected)
-
-
-def test_spectra_bad_power() -> None:
-    """Tests that alignment spectra reject bad matter power."""
-    with pytest.raises(ValueError, match="matter_power"):
-        p_delta_i(
-            [1.0, np.nan],
-            [1.0, 0.8],
-            0.3,
-            amplitude=1.0,
-        )
-
-    with pytest.raises(ValueError, match="matter_power"):
-        p_ii(
-            [1.0, np.nan],
-            [1.0, 0.8],
-            0.3,
-            amplitude=1.0,
         )
 
 
