@@ -19,7 +19,6 @@ from plima.models.alignment import (
     ia_response,
     ia_z_amp,
     ia_z_powlaw_amp,
-    red_frac_from_lumfunc,
 )
 from plima.models.halo import halo_params
 from plima.models.model_registry import (
@@ -56,7 +55,6 @@ __all__ = [
     "ia_z_powlaw_amp",
     "list_models",
     "make_ccl_ia_tracer",
-    "red_frac_from_lumfunc",
     "register_ia_model",
     "ta_amps",
     "tatt_amps",

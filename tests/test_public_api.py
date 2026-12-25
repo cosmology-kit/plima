@@ -65,7 +65,6 @@ def test_core_public_api() -> None:
         "ia_lum_broken_amp",
         "ia_response",
         "alignment_pk",
-        "red_frac_from_lumfunc",
         "ta_amps",
         "tt_amps",
         "tatt_amps",

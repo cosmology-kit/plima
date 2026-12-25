@@ -13,7 +13,6 @@ from plima.models.alignment import (
     ia_response,
     ia_z_amp,
     ia_z_powlaw_amp,
-    red_frac_from_lumfunc,
 )
 from plima.models.model_registry import (
     get_model,
@@ -276,122 +275,6 @@ def test_alignment_lf_bad_inputs(
             red_frac=red_frac,
             low_z_pivot=low_z_pivot,
             high_z_pivot=high_z_pivot,
-        )
-
-
-class FakeFractions:
-    """Small fake LFKit fractions API."""
-
-    def __init__(self) -> None:
-        """Tests that fake fraction calls are recorded."""
-        self.calls: list[tuple[float, object, float, float, int]] = []
-
-    def red_fraction(
-        self,
-        z: float,
-        all_lf: object,
-        *,
-        m_bright: float,
-        m_faint: float,
-        n_m: int,
-    ) -> float:
-        """Return a deterministic red fraction."""
-        self.calls.append((z, all_lf, m_bright, m_faint, n_m))
-        return 0.2 + 0.1 * z
-
-
-class FakeRedLuminosityFunction:
-    """Small fake LFKit red luminosity function."""
-
-    def __init__(self) -> None:
-        """Tests that fake LFKit fractions are available."""
-        self.fractions = FakeFractions()
-
-
-def test_red_frac_lfkit_api() -> None:
-    """Tests that red fraction calls the LFKit style API."""
-    red_lf = FakeRedLuminosityFunction()
-    all_lf = object()
-    z = np.array([0.0, 0.5, 1.0])
-
-    result = red_frac_from_lumfunc(
-        z,
-        red_lf=red_lf,
-        all_lf=all_lf,
-        m_bright=-24.0,
-        m_faint=-18.0,
-        n_m=128,
-    )
-
-    expected = np.array([0.2, 0.25, 0.3])
-    np.testing.assert_allclose(result, expected)
-
-    assert red_lf.fractions.calls == [
-        (0.0, all_lf, -24.0, -18.0, 128),
-        (0.5, all_lf, -24.0, -18.0, 128),
-        (1.0, all_lf, -24.0, -18.0, 128),
-    ]
-
-
-@pytest.mark.parametrize(
-    ("z", "m_bright", "m_faint", "n_m", "match"),
-    [
-        ([-1.0], -24.0, -18.0, 512, "z"),
-        ([0.5], -18.0, -24.0, 512, "m_faint"),
-        ([0.5], -24.0, -18.0, 1, "n_m"),
-    ],
-)
-def test_red_frac_bad_inputs(
-    z: list[float],
-    m_bright: float,
-    m_faint: float,
-    n_m: int,
-    match: str,
-) -> None:
-    """Tests that red fraction rejects invalid inputs."""
-    red_lf = FakeRedLuminosityFunction()
-
-    with pytest.raises(ValueError, match=match):
-        red_frac_from_lumfunc(
-            z,
-            red_lf=red_lf,
-            all_lf=object(),
-            m_bright=m_bright,
-            m_faint=m_faint,
-            n_m=n_m,
-        )
-
-
-def test_red_frac_bad_value() -> None:
-    """Tests that red fraction rejects values outside the unit interval."""
-
-    class BadFractions:
-        """Small fake fractions API with an invalid value."""
-
-        def red_fraction(
-            self,
-            z: float,
-            all_lf: object,
-            *,
-            m_bright: float,
-            m_faint: float,
-            n_m: int,
-        ) -> float:
-            """Return an invalid red fraction."""
-            return 1.2
-
-    class BadRedLuminosityFunction:
-        """Small fake red luminosity function with bad fractions."""
-
-        fractions = BadFractions()
-
-    with pytest.raises(ValueError, match="red_frac"):
-        red_frac_from_lumfunc(
-            [0.5],
-            red_lf=BadRedLuminosityFunction(),
-            all_lf=object(),
-            m_bright=-24.0,
-            m_faint=-18.0,
         )
 
 

@@ -32,7 +32,7 @@ dependencies = [
   "numpy>=1.23",
   "scipy",
   "astropy",
-  "py-lfkit",
+  "py-lfkit>=1.2.0",
   "pybinny",
   "pyccl",
   "fast-pt",

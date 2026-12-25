@@ -47,7 +47,6 @@ __all__ = [
     "ia_lum_broken_amp",
     "ia_z_amp",
     "ia_z_powlaw_amp",
-    "red_frac_from_lumfunc",
     "ia_lumfunc_amp",
     "ia_response",
 ]
@@ -472,57 +471,6 @@ def ia_response(
     prefactor = c1_rho_critical * omega_m / growth_factor
 
     return -amplitude * prefactor
-
-
-def red_frac_from_lumfunc(
-    z: ArrayLike | None = None,
-    *,
-    a: ArrayLike | None = None,
-    red_lf: Any,
-    all_lf: Any,
-    m_bright: float,
-    m_faint: float,
-    n_m: int = 512,
-) -> NDArray[np.float64]:
-    """Return the red galaxy fraction using LFKit luminosity functions.
-
-    Args:
-        z: Redshift values where the red fraction should be evaluated.
-        a: Scale factor values supplied instead of z.
-        red_lf: LFKit luminosity function for the red galaxy population.
-        all_lf: LFKit luminosity function or callable for the full galaxy
-            population.
-        m_bright: Bright absolute magnitude limit.
-        m_faint: Faint absolute magnitude limit.
-        n_m: Number of magnitude samples used by LFKit for the integral.
-
-    Returns:
-        Red galaxy fraction evaluated at each redshift.
-
-    Raises:
-        ValueError: If any redshift value is less than or equal to ``-1``.
-        ValueError: If ``m_faint`` is not greater than ``m_bright``.
-        ValueError: If ``n_m`` is less than two.
-        ValueError: If LFKit returns values outside the interval from zero to one.
-    """
-    z = resolve_z(z, a=a)
-    validate_greater_than(m_faint, threshold=m_bright, name="m_faint")
-    validate_greater_than(n_m, threshold=1, name="n_m")
-
-    fraction = np.empty_like(z, dtype=np.float64)
-
-    for index, redshift in np.ndenumerate(z):
-        fraction[index] = red_lf.fractions.red_fraction(
-            float(redshift),
-            all_lf,
-            m_bright=m_bright,
-            m_faint=m_faint,
-            n_m=int(n_m),
-        )
-
-    validate_frac(fraction, name="red_frac")
-
-    return fraction
 
 
 @register_ia_model("la_lumfunc", family="la")

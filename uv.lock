@@ -1811,7 +1811,7 @@ requires-dist = [
     { name = "matplotlib", marker = "extra == 'docs'" },
     { name = "matplotlib", marker = "extra == 'plot'" },
     { name = "numpy", specifier = ">=1.23" },
-    { name = "py-lfkit" },
+    { name = "py-lfkit", specifier = ">=1.2.0" },
     { name = "pybinny" },
     { name = "pyccl" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=7" },
@@ -1838,7 +1838,7 @@ wheels = [
 
 [[package]]
 name = "py-lfkit"
-version = "1.1.0"
+version = "1.2.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "astropy" },
@@ -1849,9 +1849,9 @@ dependencies = [
     { name = "scipy", version = "1.17.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "scipy", version = "1.18.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/af/d8/d506def7b67f190c60d14e1f96ce4e60f88dfaf91d08dd98707eabe6ec0a/py_lfkit-1.1.0.tar.gz", hash = "sha256:a685aaa9976d8b0642909c4d1091b4ddb85457ddbbfd6fe7349925397f4531fb", size = 2781905, upload-time = "2026-12-04T17:39:45.122Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/c1/a6/7defd3c57d2f46f9c9f10f9e78f26b4efb023a94b5d1a49b72471455779a/py_lfkit-1.2.0.tar.gz", hash = "sha256:c85f60fa598606bd72b421adacedcb32e7d3a2b2bed8f70f22ab963d90d93c9d", size = 2933610, upload-time = "2026-12-25T23:29:14.963Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/a8/2f/c5e2ca1bf922be3ee77dbcc169634f561f85a53d6e92e5f52a6b654b9130/py_lfkit-1.1.0-py3-none-any.whl", hash = "sha256:d4e53ea6f91977b28b0a7c88e1cbcd77eb265f1b7ab09bf6361d9ea2e82c1270", size = 359278, upload-time = "2026-12-04T17:39:43.647Z" },
+    { url = "https://files.pythonhosted.org/packages/28/04/ed1e3328a5bae6c6667c5b77470fd367ea349995b53a1c594210386109c5/py_lfkit-1.2.0-py3-none-any.whl", hash = "sha256:988f8063d44acb0f73c68a98f8810107dbbdec3c15d680dc664ac5ffebfe5aa3", size = 359425, upload-time = "2026-12-25T23:29:12.582Z" },
 ]
 
 [[package]]
