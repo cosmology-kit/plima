@@ -1,4 +1,4 @@
-"""Unit tests for ``plima.backends.ccl.tatt``."""
+"""Unit tests for ``plima.backends.ccl_tatt``."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ import pyccl as ccl
 import pyccl.nl_pt as pt
 import pytest
 
-from plima.backends.ccl import tatt as ccl_tatt
+from plima.backends import ccl_tatt
 from plima.models.tatt import tatt_amplitudes, tatt_normalized_coefficients
 
 

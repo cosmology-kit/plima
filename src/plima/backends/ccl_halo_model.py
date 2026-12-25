@@ -9,7 +9,6 @@ import numpy as np
 import pyccl as ccl
 from numpy.typing import ArrayLike
 
-from plima.backends.ccl.spectrum_registry import register_ia_spectra
 from plima.models.alignment import alignment_response
 from plima.models.halo_model import halo_model_ia_parameters
 from plima.utils.constants import C1_RHO_CRITICAL, DEFAULT_PIVOT_REDSHIFT
@@ -491,7 +490,6 @@ def make_ccl_halo_model_windowed_power_spectra(
     }
 
 
-@register_ia_spectra("halo_model")
 def make_ccl_halo_model_power_spectra(
     cosmo: Any,
     *,

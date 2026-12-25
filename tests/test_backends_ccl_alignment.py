@@ -5,7 +5,7 @@ import pyccl as ccl
 import pytest
 from numpy.typing import ArrayLike
 
-from plima.backends.ccl.alignment import make_ccl_alignment_power_spectra
+from plima.backends.ccl import make_ccl_alignment_power_spectra
 from plima.models.alignment import alignment_z_amplitude
 from plima.utils.constants import C1, C1_RHO_CRITICAL
 

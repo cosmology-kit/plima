@@ -1,4 +1,4 @@
-"""Unit tests for ``plima.backends.ccl.halo_model``."""
+"""Unit tests for ``plima.backends.ccl_halo_model``."""
 
 from __future__ import annotations
 
@@ -8,8 +8,8 @@ import numpy as np
 import pyccl as ccl
 import pytest
 
-from plima.backends.ccl import ia_power_spectra
-from plima.backends.ccl.halo_model import (
+from plima import ia_power_spectra
+from plima.backends.ccl_halo_model import (
     _evaluate_pk2d_grid,
     _pk2d_from_array,
     _power_grid,

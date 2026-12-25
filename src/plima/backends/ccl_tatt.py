@@ -21,7 +21,6 @@ import pyccl as ccl
 import pyccl.nl_pt as pt
 from numpy.typing import ArrayLike
 
-from plima.backends.ccl.spectrum_registry import register_ia_spectra
 from plima.models.tatt import tatt_normalized_coefficients, unity_ia_bias
 from plima.utils.constants import C1_RHO_CRITICAL, DEFAULT_PIVOT_REDSHIFT
 from plima.utils.converters import redshift_to_scale_factor
@@ -138,7 +137,6 @@ def make_ccl_ia_only_wl_tracer(
     )
 
 
-@register_ia_spectra("tatt")
 def make_ccl_tatt_power_spectra(
     cosmo,
     z: ArrayLike,
