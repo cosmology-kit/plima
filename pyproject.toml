@@ -87,7 +87,7 @@ markers = [
 line-length = 79
 target-version = "py311"
 src = ["src", "tests"]
-include = ["src/**/*.py", "tests/**/*.py"]
+include = ["src/**/*.py", "tests/**/*.py", "benchmarks/**/*.py"]
 exclude = ["src/plima/_version.py"]
 
 [tool.ruff.lint]

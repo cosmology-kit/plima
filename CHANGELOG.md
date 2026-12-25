@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- Add analytical accuracy and runtime benchmarks for LA and NLA.
+- Benchmark FAST-PT sampling convergence for TA, TT and TATT.
+- Benchmark halo mass integration convergence for both prescriptions.
+- Validate pairwise consistency across CCL, CAMB and CLASS.
+- Verify backend-independent alignment normalization.
+
+- Add analytical accuracy and runtime benchmarks for LA and NLA.
+- Benchmark FAST-PT sampling convergence for TA, TT and TATT.
+- Benchmark halo mass integration convergence for both prescriptions.
+- Validate pairwise consistency across CCL, CAMB and CLASS.
+- Verify backend-independent alignment normalization.
+
 - Separate physical model parameterizations from numerical backend calculations.
 - Extend automatic model registration across all model families.
 - Consolidate cosmological backend dispatch and matter power extraction.
