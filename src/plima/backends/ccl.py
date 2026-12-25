@@ -8,9 +8,6 @@ import numpy as np
 import pyccl as ccl
 from numpy.typing import ArrayLike
 
-from plima.backends.alignment import (
-    alignment_power_spectra,
-)
 from plima.backends.camb import (
     background_inputs as camb_background,
 )
@@ -36,53 +33,10 @@ from plima.utils.validators import (
 
 __all__ = [
     "make_cosmology_calculator",
-    "make_ccl_alignment_power_spectra",
     "make_ccl_ia_only_wl_tracer",
     "matter_inputs",
     "to_pk2d",
 ]
-
-
-def make_ccl_alignment_power_spectra(
-    cosmo: ccl.Cosmology,
-    *,
-    k: ArrayLike,
-    z: ArrayLike,
-    amplitude: ArrayLike | float,
-    nonlinear: bool = True,
-) -> dict[str, ccl.Pk2D]:
-    """Return intrinsic alignment power spectra as CCL objects.
-
-    Args:
-        cosmo: CCL cosmology.
-        k: Increasing wavenumbers in inverse Mpc.
-        z: Increasing redshift grid.
-        amplitude: Scalar or redshift dependent alignment amplitude.
-        nonlinear: Whether to use nonlinear matter power.
-
-    Returns:
-        Matter intrinsic and intrinsic intrinsic CCL power spectra.
-
-    Raises:
-        ValueError: If the grids or amplitudes are invalid.
-    """
-    k, z = validate_grid(k, z)
-
-    if k.size < 4 or z.size < 4:
-        raise ValueError("CCL requires at least four points per grid.")
-
-    matter_power, growth, omega_m = matter_inputs(
-        cosmo, k=k, z=z, nonlinear=nonlinear
-    )
-
-    spectra = alignment_power_spectra(
-        matter_power,
-        growth,
-        omega_m,
-        amplitude=amplitude,
-    )
-
-    return to_pk2d(spectra, k=k, z=z)
 
 
 def matter_inputs(

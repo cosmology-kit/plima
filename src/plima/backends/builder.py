@@ -6,16 +6,12 @@ from typing import Any
 
 from numpy.typing import ArrayLike
 
+from plima.backends import BACKENDS
 from plima.backends.alignment import (
     alignment_power_spectra,
     resolve_alignment_model,
 )
-from plima.backends.camb import matter_inputs as camb_inputs
-from plima.backends.ccl import (
-    make_ccl_alignment_power_spectra,
-    to_pk2d,
-)
-from plima.backends.classy import matter_inputs as class_inputs
+from plima.backends.ccl import to_pk2d
 from plima.backends.halo_model import make_halo_model_power_spectra
 from plima.backends.tatt import make_tatt_power_spectra
 from plima.models.model_registry import get_model_family
@@ -59,7 +55,7 @@ def ia_power_spectra(
 
     family = get_model_family(model)
 
-    if backend not in ("ccl", "camb", "class"):
+    if backend not in BACKENDS:
         raise ValueError(f"Unsupported backend {backend!r}.")
 
     k, z = validate_grid(k, z)
@@ -86,40 +82,29 @@ def ia_power_spectra(
             model=model,
             **kwargs,
         )
+    else:
+        options = {}
+        if backend == "camb" and "growth_k" in kwargs:
+            options["growth_k"] = kwargs.pop("growth_k")
 
-        if backend == "ccl":
-            return to_pk2d(spectra, k=k, z=z)
+        nonlinear, amplitude = resolve_alignment_model(model, z, **kwargs)
 
-        return spectra
-
-    options = {}
-    if backend == "camb" and "growth_k" in kwargs:
-        options["growth_k"] = kwargs.pop("growth_k")
-
-    nonlinear, amplitude = resolve_alignment_model(model, z, **kwargs)
-
-    if backend == "ccl":
-        return make_ccl_alignment_power_spectra(
+        matter_power, growth, omega_m = BACKENDS[backend].matter_inputs(
             cosmo,
             k=k,
             z=z,
-            amplitude=amplitude,
             nonlinear=nonlinear,
+            **options,
         )
 
-    inputs = camb_inputs if backend == "camb" else class_inputs
+        spectra = alignment_power_spectra(
+            matter_power,
+            growth,
+            omega_m,
+            amplitude=amplitude,
+        )
 
-    matter_power, growth, omega_m = inputs(
-        cosmo,
-        k=k,
-        z=z,
-        nonlinear=nonlinear,
-        **options,
-    )
+    if backend == "ccl":
+        return to_pk2d(spectra, k=k, z=z)
 
-    return alignment_power_spectra(
-        matter_power,
-        growth,
-        omega_m,
-        amplitude=amplitude,
-    )
+    return spectra
