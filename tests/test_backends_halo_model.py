@@ -9,11 +9,9 @@ import pyccl as ccl
 import pytest
 
 from plima import ia_power_spectra
+from plima.backends.ccl import pk2d_from_array, power_grid
 from plima.backends.halo_model import (
-    _evaluate_pk2d_grid,
     _halo_model_power_spectra,
-    _pk2d_from_array,
-    _power_grid,
     halo_model_central_response,
     halo_model_power_components,
     halo_model_windowed_power_spectra,
@@ -58,15 +56,15 @@ def dummy_ia_power_spectra(
     three = 3.0 * one
 
     return {
-        "ii_1h_ss": _pk2d_from_array(k=k, a=a, pk=one),
-        "ii_2h_ss": _pk2d_from_array(k=k, a=a, pk=two),
-        "ii_2h_cs": _pk2d_from_array(k=k, a=a, pk=two),
-        "ii_2h_cc": _pk2d_from_array(k=k, a=a, pk=two),
-        "ii_total": _pk2d_from_array(k=k, a=a, pk=three),
-        "gi_1h_s": _pk2d_from_array(k=k, a=a, pk=one),
-        "gi_2h_s": _pk2d_from_array(k=k, a=a, pk=two),
-        "gi_2h_c": _pk2d_from_array(k=k, a=a, pk=two),
-        "gi_total": _pk2d_from_array(k=k, a=a, pk=three),
+        "ii_1h_ss": pk2d_from_array(k=k, a=a, pk=one),
+        "ii_2h_ss": pk2d_from_array(k=k, a=a, pk=two),
+        "ii_2h_cs": pk2d_from_array(k=k, a=a, pk=two),
+        "ii_2h_cc": pk2d_from_array(k=k, a=a, pk=two),
+        "ii_total": pk2d_from_array(k=k, a=a, pk=three),
+        "gi_1h_s": pk2d_from_array(k=k, a=a, pk=one),
+        "gi_2h_s": pk2d_from_array(k=k, a=a, pk=two),
+        "gi_2h_c": pk2d_from_array(k=k, a=a, pk=two),
+        "gi_total": pk2d_from_array(k=k, a=a, pk=three),
     }
 
 
@@ -113,9 +111,9 @@ def test_pk2d_from_array_evaluates_input_grid(
     """Tests that a Pk2D object can be built from an input grid."""
     pk = np.outer(a, k**2)
 
-    pk2d = _pk2d_from_array(k=k, a=a, pk=pk)
+    pk2d = pk2d_from_array(k=k, a=a, pk=pk)
 
-    values = _evaluate_pk2d_grid(pk2d, k=k, a=a, name="pk")
+    values = power_grid(pk2d(k, a), k=k, a=a, name="pk")
 
     np.testing.assert_allclose(values, pk, rtol=1.0e-6, atol=1.0e-12)
 
@@ -128,7 +126,7 @@ def test_pk2d_from_array_rejects_wrong_shape(
     pk = np.ones((k.size, a.size + 1))
 
     with pytest.raises(ValueError, match="pk"):
-        _pk2d_from_array(k=k, a=a, pk=pk)
+        pk2d_from_array(k=k, a=a, pk=pk)
 
 
 def test_power_grid_accepts_expected_shape(
@@ -138,7 +136,7 @@ def test_power_grid_accepts_expected_shape(
     """Tests that power grid validation accepts the expected orientation."""
     values = np.ones((a.size, k.size))
 
-    grid = _power_grid(values, k=k, a=a, name="values")
+    grid = power_grid(values, k=k, a=a, name="values")
 
     np.testing.assert_allclose(grid, values)
 
@@ -152,7 +150,7 @@ def test_power_grid_accepts_transposed_shape(
         k.size, a.size
     )
 
-    grid = _power_grid(values, k=k, a=a, name="values")
+    grid = power_grid(values, k=k, a=a, name="values")
 
     np.testing.assert_allclose(grid, values.T)
 
@@ -165,7 +163,7 @@ def test_power_grid_rejects_wrong_shape(
     values = np.ones((a.size + 1, k.size + 1))
 
     with pytest.raises(ValueError, match="values"):
-        _power_grid(values, k=k, a=a, name="values")
+        power_grid(values, k=k, a=a, name="values")
 
 
 def test_halo_model_power_components_returns_expected_keys(
@@ -196,7 +194,7 @@ def test_halo_model_power_components_returns_expected_keys(
     }
 
     for pk2d in spectra.values():
-        values = _evaluate_pk2d_grid(pk2d, k=k, a=a, name="spectrum")
+        values = power_grid(pk2d(k, a), k=k, a=a, name="spectrum")
         assert values.shape == (a.size, k.size)
         assert np.all(np.isfinite(values))
 
@@ -264,7 +262,7 @@ def test_halo_model_windowed_power_spectra_returns_expected_keys(
     }
 
     for pk2d in spectra.values():
-        values = _evaluate_pk2d_grid(pk2d, k=k, a=a, name="spectrum")
+        values = power_grid(pk2d(k, a), k=k, a=a, name="spectrum")
         assert values.shape == (a.size, k.size)
         assert np.all(np.isfinite(values))
 
@@ -416,7 +414,7 @@ def test__halo_model_power_spectra(
     )
 
 
-def test_evaluate_pk2d_grid_rejects_nonfinite_values(
+def test_power_grid_rejects_nonfinite_values(
     k: np.ndarray,
     a: np.ndarray,
 ) -> None:
@@ -431,7 +429,7 @@ def test_evaluate_pk2d_grid_rejects_nonfinite_values(
             return values
 
     with pytest.raises(ValueError, match="bad_pk"):
-        _evaluate_pk2d_grid(BadPk2D(), k=k, a=a, name="bad_pk")
+        power_grid(BadPk2D()(k, a), k=k, a=a, name="bad_pk")
 
 
 def test_pk2d_from_array_rejects_nonfinite_values(
@@ -443,7 +441,7 @@ def test_pk2d_from_array_rejects_nonfinite_values(
     pk[0, 0] = np.nan
 
     with pytest.raises(ValueError, match="pk"):
-        _pk2d_from_array(k=k, a=a, pk=pk)
+        pk2d_from_array(k=k, a=a, pk=pk)
 
 
 def test_halo_model_central_response_rejects_scalar_scale_factor(

@@ -9,7 +9,11 @@ import numpy as np
 import pyccl as ccl
 from numpy.typing import ArrayLike
 
-from plima.backends.ccl import make_cosmology_calculator
+from plima.backends.ccl import (
+    make_cosmology_calculator,
+    pk2d_from_array,
+    power_grid,
+)
 from plima.models.alignment import alignment_response
 from plima.models.halo_model import halo_model_ia_parameters
 from plima.utils.constants import C1_RHO_CRITICAL, DEFAULT_PIVOT_REDSHIFT
@@ -66,71 +70,6 @@ def halo_model_central_response(
         amplitude=a_ia,
         c1_rho_critical=c1_rho_critical,
     )
-
-
-def _pk2d_from_array(
-    *,
-    k: FloatArray,
-    a: FloatArray,
-    pk: FloatArray,
-) -> Any:
-    """Build a CCL ``Pk2D`` object from an array."""
-    pk = np.asarray(pk, dtype=np.float64)
-
-    expected_shape = (a.size, k.size)
-    if pk.shape != expected_shape:
-        msg = f"pk must have shape {expected_shape}, got {pk.shape}."
-        raise ValueError(msg)
-
-    if not np.all(np.isfinite(pk)):
-        msg = "pk must contain only finite values."
-        raise ValueError(msg)
-
-    return ccl.pk2d.Pk2D(
-        a_arr=a,
-        lk_arr=np.log(k),
-        pk_arr=pk,
-        is_logp=False,
-    )
-
-
-def _power_grid(
-    values: ArrayLike,
-    *,
-    k: FloatArray,
-    a: FloatArray,
-    name: str,
-) -> FloatArray:
-    """Return a power spectrum grid with shape ``(len(a), len(k))``."""
-    grid = np.asarray(values, dtype=np.float64)
-
-    expected_shape = (a.size, k.size)
-    transposed_shape = (k.size, a.size)
-
-    if grid.shape == expected_shape:
-        output = grid
-    elif grid.shape == transposed_shape:
-        output = grid.T
-    else:
-        msg = f"{name} must have shape {expected_shape}, got {grid.shape}."
-        raise ValueError(msg)
-
-    if not np.all(np.isfinite(output)):
-        msg = f"{name} must contain only finite values."
-        raise ValueError(msg)
-
-    return output
-
-
-def _evaluate_pk2d_grid(
-    pk2d: Any,
-    *,
-    k: FloatArray,
-    a: FloatArray,
-    name: str,
-) -> FloatArray:
-    """Evaluate a ``Pk2D`` object on a grid."""
-    return _power_grid(pk2d(k, a), k=k, a=a, name=name)
 
 
 def halo_model_power_components(
@@ -284,7 +223,7 @@ def halo_model_power_components(
             profile,
             **kwargs,
         )
-        return _pk2d_from_array(k=k, a=a, pk=values)
+        return pk2d_from_array(k=k, a=a, pk=values)
 
     ii_1h_ss = satellite_power(
         satellite_shear,
@@ -313,14 +252,14 @@ def halo_model_power_components(
     )
     matter_power = pk_matter(k, a)
 
-    matter_power = _power_grid(
+    matter_power = power_grid(
         matter_power,
         k=k,
         a=a,
         name="matter_power",
     )
 
-    central_matter_pk = _pk2d_from_array(
+    central_matter_pk = pk2d_from_array(
         k=k,
         a=a,
         pk=central_response[:, None] * matter_power,
@@ -337,7 +276,7 @@ def halo_model_power_components(
         satellite_shear,
     )
 
-    satellite_bias_pk = _pk2d_from_array(
+    satellite_bias_pk = pk2d_from_array(
         k=k,
         a=a,
         pk=satellite_bias,
@@ -345,7 +284,7 @@ def halo_model_power_components(
 
     ii_2h_cs = central_matter_pk * satellite_bias_pk
 
-    ii_2h_cc = _pk2d_from_array(
+    ii_2h_cc = pk2d_from_array(
         k=k,
         a=a,
         pk=central_response[:, None] ** 2 * matter_power,
@@ -436,7 +375,7 @@ def halo_model_windowed_power_spectra(
     validate_positive(k_2h, name="k_2h")
 
     central_response = halo_model_central_response(cosmo, a, a_ia=a_ia)
-    matter_power = _power_grid(
+    matter_power = power_grid(
         cosmo.nonlin_matter_power(k, a),
         k=k,
         a=a,
@@ -446,38 +385,32 @@ def halo_model_windowed_power_spectra(
     two_halo_window = np.exp(-((k / k_2h) ** 2)).reshape(1, -1)
     one_halo_window = (1.0 - np.exp(-((k / k_1h) ** 2))).reshape(1, -1)
 
-    ii_nla = _pk2d_from_array(
+    ii_nla = pk2d_from_array(
         k=k,
         a=a,
         pk=central_response[:, None] ** 2 * matter_power * two_halo_window,
     )
 
-    gi_nla = _pk2d_from_array(
+    gi_nla = pk2d_from_array(
         k=k,
         a=a,
         pk=central_response[:, None] * matter_power * two_halo_window,
     )
 
-    ii_1h_values = _evaluate_pk2d_grid(
-        ia_power_spectra["ii_1h_ss"],
-        k=k,
-        a=a,
-        name="ii_1h_ss",
+    ii_1h_values = power_grid(
+        ia_power_spectra["ii_1h_ss"](k, a), k=k, a=a, name="ii_1h_ss"
     )
-    gi_1h_values = _evaluate_pk2d_grid(
-        ia_power_spectra["gi_1h_s"],
-        k=k,
-        a=a,
-        name="gi_1h_s",
+    gi_1h_values = power_grid(
+        ia_power_spectra["gi_1h_s"](k, a), k=k, a=a, name="gi_1h_s"
     )
 
-    ii_1h = _pk2d_from_array(
+    ii_1h = pk2d_from_array(
         k=k,
         a=a,
         pk=ii_1h_values * one_halo_window,
     )
 
-    gi_1h = _pk2d_from_array(
+    gi_1h = pk2d_from_array(
         k=k,
         a=a,
         pk=gi_1h_values * one_halo_window,

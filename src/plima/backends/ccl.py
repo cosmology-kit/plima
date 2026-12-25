@@ -35,6 +35,8 @@ __all__ = [
     "make_cosmology_calculator",
     "make_ccl_ia_only_wl_tracer",
     "matter_inputs",
+    "pk2d_from_array",
+    "power_grid",
     "to_pk2d",
 ]
 
@@ -69,6 +71,85 @@ def matter_inputs(
     )
 
 
+def pk2d_from_array(
+    *,
+    k: FloatArray,
+    a: FloatArray,
+    pk: FloatArray,
+) -> ccl.Pk2D:
+    """Construct a CCL power spectrum from numerical values.
+
+    Args:
+        k: Increasing wavenumbers in inverse Mpc.
+        a: Increasing scale factors.
+        pk: Power spectrum with shape (n_a, n_k).
+
+    Returns:
+        CCL power spectrum with non-logarithmic power values.
+
+    Raises:
+        ValueError: If the power grid has invalid shape or values.
+    """
+    pk = np.asarray(pk, dtype=np.float64)
+
+    expected_shape = (a.size, k.size)
+    if pk.shape != expected_shape:
+        msg = f"pk must have shape {expected_shape}, got {pk.shape}."
+        raise ValueError(msg)
+
+    if not np.all(np.isfinite(pk)):
+        msg = "pk must contain only finite values."
+        raise ValueError(msg)
+
+    return ccl.Pk2D(
+        a_arr=a,
+        lk_arr=np.log(k),
+        pk_arr=pk,
+        is_logp=False,
+    )
+
+
+def power_grid(
+    values: ArrayLike,
+    *,
+    k: FloatArray,
+    a: FloatArray,
+    name: str,
+) -> FloatArray:
+    """Normalize a numerical power spectrum grid.
+
+    Args:
+        values: Power spectrum values.
+        k: Wavenumber grid.
+        a: Scale factor grid.
+        name: Input name used in validation errors.
+
+    Returns:
+        Finite power grid with shape (n_a, n_k).
+
+    Raises:
+        ValueError: If the grid has invalid shape or values.
+    """
+    grid = np.asarray(values, dtype=np.float64)
+
+    expected_shape = (a.size, k.size)
+    transposed_shape = (k.size, a.size)
+
+    if grid.shape == expected_shape:
+        output = grid
+    elif grid.shape == transposed_shape:
+        output = grid.T
+    else:
+        msg = f"{name} must have shape {expected_shape}, got {grid.shape}."
+        raise ValueError(msg)
+
+    if not np.all(np.isfinite(output)):
+        msg = f"{name} must contain only finite values."
+        raise ValueError(msg)
+
+    return output
+
+
 def to_pk2d(
     spectra: dict[str, FloatArray],
     *,
@@ -88,12 +169,7 @@ def to_pk2d(
     a = redshift_to_scale_factor(z[::-1])
 
     return {
-        name: ccl.Pk2D(
-            a_arr=a,
-            lk_arr=np.log(k),
-            pk_arr=power[::-1],
-            is_logp=False,
-        )
+        name: pk2d_from_array(k=k, a=a, pk=power[::-1])
         for name, power in spectra.items()
     }
 
