@@ -8,7 +8,7 @@ import numpy as np
 import pyccl as ccl
 import pytest
 
-from plima.backends.ccl.builder import build_ccl_ia_model
+from plima.backends.ccl import ia_power_spectra
 from plima.backends.ccl.halo_model import (
     _evaluate_pk2d_grid,
     _pk2d_from_array,
@@ -327,12 +327,12 @@ def test_make_ccl_halo_model_windowed_power_spectra_rejects_invalid_inputs(
         )
 
 
-def test_make_ccl_halo_model_power_spectra_returns_components_and_spectra(
+def test_make_ccl_halo_model_power_spectra(
     cosmo: ccl.Cosmology,
     k: np.ndarray,
     a: np.ndarray,
 ) -> None:
-    """Tests that the convenience helper returns components and spectra."""
+    """Tests that the public halo model returns the windowed spectra."""
     output = make_ccl_halo_model_power_spectra(
         cosmo,
         k=k,
@@ -344,11 +344,38 @@ def test_make_ccl_halo_model_power_spectra_returns_components_and_spectra(
         k_2h=3.0,
     )
 
-    assert set(output) == {"components", "spectra"}
-    assert "ii_total" in output["components"]
-    assert "gi_total" in output["components"]
-    assert "ii" in output["spectra"]
-    assert "gi" in output["spectra"]
+    components = make_ccl_halo_model_ia_power_spectra(
+        cosmo,
+        k=k,
+        a=a,
+        a_ia=1.1,
+        a1h=0.002,
+        b=-1.8,
+    )
+
+    expected = make_ccl_halo_model_windowed_power_spectra(
+        cosmo,
+        k=k,
+        a=a,
+        ia_power_spectra=components,
+        a_ia=1.1,
+        k_1h=2.0,
+        k_2h=3.0,
+    )
+
+    assert set(output) == {
+        "matter_intrinsic",
+        "intrinsic_intrinsic",
+    }
+
+    np.testing.assert_allclose(
+        output["matter_intrinsic"](k, a),
+        expected["gi"](k, a),
+    )
+    np.testing.assert_allclose(
+        output["intrinsic_intrinsic"](k, a),
+        expected["ii"](k, a),
+    )
 
 
 def test_evaluate_pk2d_grid_rejects_nonfinite_values(
@@ -440,19 +467,64 @@ def test_make_ccl_halo_model_windowed_power_spectra_rejects_invalid_grid_dimensi
         )
 
 
-def test_unified_halo_model_builder(
+def test_halo_model_power_spectra_interface(
     cosmo: ccl.Cosmology, k: np.ndarray, a: np.ndarray
 ) -> None:
-    """Tests that the unified builder returns valid halo model IA spectra."""
-    z = 1.0 / a[::-1] - 1.0
-    result = build_ccl_ia_model(cosmo, "halo_model", z, k=k, a=a)
+    """Tests that the spectrum interface returns valid halo model IA spectra."""
+    spectra = ia_power_spectra(cosmo, "halo_model", k=k, a=a)
 
-    assert set(result["spectra"]) == {
+    assert set(spectra) == {
         "matter_intrinsic",
         "intrinsic_intrinsic",
     }
 
-    for spectrum in result["spectra"].values():
+    for spectrum in spectra.values():
         assert isinstance(spectrum, ccl.Pk2D)
         values = spectrum(k, a)
         assert np.all(np.isfinite(values))
+
+
+def test_halo_model_ii_two_halo_consistency(
+    cosmo: ccl.Cosmology, k: np.ndarray, a: np.ndarray
+) -> None:
+    """Tests that central and satellite two halo terms are consistent."""
+    spectra = make_ccl_halo_model_ia_power_spectra(cosmo, k=k, a=a)
+
+    cc = spectra["ii_2h_cc"](k, a)
+    ss = spectra["ii_2h_ss"](k, a)
+    cs = spectra["ii_2h_cs"](k, a)
+    one_halo = spectra["ii_1h_ss"](k, a)
+    total = spectra["ii_total"](k, a)
+
+    np.testing.assert_allclose(cs**2, cc * ss, rtol=1e-6, atol=1e-20)
+    np.testing.assert_allclose(
+        total,
+        one_halo + cc + 2 * cs + ss,
+        rtol=1e-6,
+        atol=1e-12,
+    )
+
+
+def test_halo_model_zero_satellite_alignment(
+    cosmo: ccl.Cosmology, k: np.ndarray, a: np.ndarray
+) -> None:
+    """Tests that zero satellite alignment removes satellite contributions."""
+    spectra = make_ccl_halo_model_ia_power_spectra(cosmo, k=k, a=a, a1h=0.0)
+
+    for name in (
+        "ii_1h_ss",
+        "ii_2h_ss",
+        "ii_2h_cs",
+        "gi_1h_s",
+        "gi_2h_s",
+    ):
+        np.testing.assert_allclose(spectra[name](k, a), 0.0, atol=1e-15)
+
+    np.testing.assert_allclose(
+        spectra["ii_total"](k, a),
+        spectra["ii_2h_cc"](k, a),
+    )
+    np.testing.assert_allclose(
+        spectra["gi_total"](k, a),
+        spectra["gi_2h_c"](k, a),
+    )

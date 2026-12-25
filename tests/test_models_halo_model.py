@@ -10,7 +10,6 @@ import pytest
 from plima.models.halo_model import halo_model_ia_parameters
 from plima.models.model_registry import (
     get_model,
-    list_model_aliases,
     list_models,
 )
 from plima.utils.constants import DEFAULT_PIVOT_REDSHIFT
@@ -301,36 +300,3 @@ def test_halo_model_is_registered() -> None:
     """Tests that the halo model is registered under its canonical name."""
     assert "halo_model" in list_models()
     assert get_model("halo_model") is halo_model_ia_parameters
-
-
-@pytest.mark.parametrize(
-    "alias",
-    [
-        "hm_ia",
-        "halo_model_ia",
-    ],
-)
-def test_halo_model_aliases_are_registered(alias: str) -> None:
-    """Tests that halo model aliases resolve to the registered model."""
-    assert get_model(alias) is halo_model_ia_parameters
-
-
-def test_halo_model_aliases_are_listed() -> None:
-    """Tests that halo model aliases are listed in the registry."""
-    aliases = list_model_aliases()
-
-    assert aliases["halo_model"] == (
-        "hm_ia",
-        "halo_model_ia",
-    )
-
-
-def test_halo_model_registry_entries_are_consistent() -> None:
-    """Tests that halo model registry entries are internally consistent."""
-    aliases = list_model_aliases()
-
-    assert "halo_model" in aliases
-    assert "halo_model" in list_models()
-
-    for alias in aliases["halo_model"]:
-        assert get_model(alias) is get_model("halo_model")

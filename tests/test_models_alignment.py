@@ -17,7 +17,6 @@ from plima.models.alignment import (
 )
 from plima.models.model_registry import (
     get_model,
-    list_model_aliases,
     list_models,
 )
 from plima.utils.constants import C1_RHO_CRITICAL, DEFAULT_PIVOT_HALO_MASS
@@ -453,77 +452,10 @@ def test_red_fraction_bad_value() -> None:
         )
 
 
-def test_registry_discovers() -> None:
-    """Tests that the registry discovers alignment models and aliases."""
-    models = list_models()
-
-    assert "nla" in models
-    assert "constant_nla" in models
-    assert "nla_z" in models
-    assert "redshift_nla" in models
-    assert "nla_m" in models
-    assert "halo_mass_nla" in models
-    assert "nla_lf" in models
-    assert "luminosity_function_nla" in models
-
-
-def test_registry_functions() -> None:
-    """Tests that the registry returns registered model functions."""
-    assert get_model("nla") is alignment_amplitude
-    assert get_model("constant_nla") is alignment_amplitude
-    assert get_model("nla_z") is alignment_z_amplitude
-    assert get_model("redshift_nla") is alignment_z_amplitude
-    assert get_model("nla_m") is alignment_mass_amplitude
-    assert get_model("halo_mass_nla") is alignment_mass_amplitude
-    assert get_model("nla_lf") is alignment_lf_amplitude
-    assert get_model("luminosity_function_nla") is alignment_lf_amplitude
-
-
-def test_registry_canonical() -> None:
-    """Tests that the registry lists canonical names without aliases."""
-    models = list_models(include_aliases=False)
-
-    assert "nla" in models
-    assert "nla_z" in models
-    assert "nla_m" in models
-    assert "nla_lf" in models
-
-    assert "constant_nla" not in models
-    assert "redshift_nla" not in models
-    assert "halo_mass_nla" not in models
-    assert "luminosity_function_nla" not in models
-
-
-def test_registry_aliases() -> None:
-    """Tests that the registry lists aliases by canonical name."""
-    aliases = list_model_aliases()
-
-    assert aliases["nla"] == ("constant_nla", "nla_constant")
-    assert aliases["nla_z"] == ("z_nla", "redshift_nla", "nla_redshift")
-    assert aliases["nla_m"] == (
-        "m_nla",
-        "mass_nla",
-        "nla_mass",
-        "halo_mass_nla",
-    )
-    assert aliases["nla_lf"] == (
-        "lf_nla",
-        "luminosity_nla",
-        "luminosity_function_nla",
-        "nla_luminosity_function",
-    )
-
-
 def test_registry_unknown() -> None:
     """Tests that unknown registry keys raise a helpful error."""
     with pytest.raises(KeyError, match="Unknown model"):
         get_model("not_a_real_model")
-
-
-@pytest.mark.parametrize("suffix", ["", "_z", "_m", "_lf"])
-def test_shared_alignment_registration(suffix: str) -> None:
-    """Tests that LA and NLA share the same amplitude functions."""
-    assert get_model(f"la{suffix}") is get_model(f"nla{suffix}")
 
 
 def test_alignment_mass_broadcasting() -> None:
@@ -539,3 +471,22 @@ def test_alignment_negative_amplitude() -> None:
     """Tests that alignment responses support negative amplitudes."""
     result = alignment_response([1.0, 0.5], 0.3, amplitude=-1.0)
     assert np.all(result > 0)
+
+
+@pytest.mark.parametrize(
+    ("name", "function"),
+    [
+        ("la", alignment_amplitude),
+        ("nla", alignment_amplitude),
+        ("la_z", alignment_z_amplitude),
+        ("nla_z", alignment_z_amplitude),
+        ("la_m", alignment_mass_amplitude),
+        ("nla_m", alignment_mass_amplitude),
+        ("la_lf", alignment_lf_amplitude),
+        ("nla_lf", alignment_lf_amplitude),
+    ],
+)
+def test_alignment_registration(name, function) -> None:
+    """Tests that alignment models are registered correctly."""
+    assert name in list_models()
+    assert get_model(name) is function

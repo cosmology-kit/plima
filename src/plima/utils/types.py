@@ -12,4 +12,5 @@ FloatArray = NDArray[np.float64]
 InputArray = ArrayLike
 ParameterDict = Mapping[str, Any]
 
-ModelFunction = Callable[..., FloatArray]
+ModelResult = FloatArray | ParameterDict
+ModelFunction = Callable[..., ModelResult]

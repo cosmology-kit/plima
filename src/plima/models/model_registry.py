@@ -1,88 +1,77 @@
-"""Registry for PLIMA model functions."""
+"""Registry for intrinsic alignment models."""
 
 from __future__ import annotations
 
 from collections.abc import Callable
 
-from plima.models._discovery import import_model_modules
 from plima.utils.types import ModelFunction
 
 __all__ = [
-    "MODEL_REGISTRY",
-    "MODEL_ALIASES",
     "register_ia_model",
-    "discover_models",
     "get_model",
     "list_models",
-    "list_model_aliases",
 ]
 
-
 MODEL_REGISTRY: dict[str, ModelFunction] = {}
-MODEL_ALIASES: dict[str, tuple[str, ...]] = {}
-_DISCOVERED = False
 
 
 def register_ia_model(
     name: str,
     *,
-    aliases: tuple[str, ...] = (),
+    amplitude: bool = True,
 ) -> Callable[[ModelFunction], ModelFunction]:
-    """Register a PLIMA model function."""
+    """Register an intrinsic alignment model.
+
+    Args:
+        name: Unique model name.
+        amplitude: Whether the model returns an alignment amplitude.
+
+    Returns:
+        Model registration decorator.
+
+    Raises:
+        ValueError: If the model name is already registered.
+    """
+    name = name.strip().lower()
 
     def decorator(function: ModelFunction) -> ModelFunction:
-        keys = (name, *aliases)
+        if name in MODEL_REGISTRY:
+            raise ValueError(f"Model {name!r} is already registered.")
 
-        for key in keys:
-            if key in MODEL_REGISTRY:
-                msg = f"Model {key!r} is already registered."
-                raise ValueError(msg)
-
-        for key in keys:
-            MODEL_REGISTRY[key] = function
-
-        MODEL_ALIASES[name] = aliases
-
+        function._plima_amplitude = amplitude
+        MODEL_REGISTRY[name] = function
         return function
 
     return decorator
 
 
-def discover_models() -> None:
-    """Import model modules once so decorated models are registered."""
-    global _DISCOVERED
-
-    if _DISCOVERED:
-        return
-
-    import_model_modules()
-    _DISCOVERED = True
-
-
 def get_model(name: str) -> ModelFunction:
-    """Return a registered PLIMA model function."""
-    discover_models()
+    """Return a registered intrinsic alignment model.
+
+    Args:
+        name: Model name.
+
+    Returns:
+        Registered model function.
+
+    Raises:
+        KeyError: If the model is not registered.
+    """
+    name = name.strip().lower()
 
     try:
         return MODEL_REGISTRY[name]
     except KeyError as error:
         available = ", ".join(list_models())
-        msg = f"Unknown model {name!r}. Available models: {available}."
-        raise KeyError(msg) from error
+        raise KeyError(
+            f"Unknown model {name!r}. Available models: {available}."
+        ) from error
 
 
-def list_models(*, include_aliases: bool = True) -> tuple[str, ...]:
-    """Return registered model names."""
-    discover_models()
+def list_models() -> tuple[str, ...]:
+    """Return the registered model names.
 
-    if include_aliases:
-        return tuple(sorted(MODEL_REGISTRY))
-
-    return tuple(sorted(MODEL_ALIASES))
-
-
-def list_model_aliases() -> dict[str, tuple[str, ...]]:
-    """Return canonical model names and aliases."""
-    discover_models()
-
-    return dict(sorted(MODEL_ALIASES.items()))
+    Returns:
+        Sorted tuple of model names.
+    """
+    return tuple(sorted(MODEL_REGISTRY))

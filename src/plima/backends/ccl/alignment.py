@@ -6,6 +6,7 @@ import numpy as np
 import pyccl as ccl
 from numpy.typing import ArrayLike
 
+from plima.backends.ccl.spectrum_registry import register_ia_spectra
 from plima.models.alignment import alignment_response
 from plima.utils.constants import C1
 from plima.utils.validators import as_finite_float_array
@@ -70,3 +71,61 @@ def make_ccl_alignment_power_spectra(
             is_logp=False,
         ),
     }
+
+
+@register_ia_spectra("la", from_amplitude=True)
+@register_ia_spectra("la_z", from_amplitude=True)
+@register_ia_spectra(
+    "la_m",
+    from_amplitude=True,
+    amplitude_requires_z=False,
+)
+@register_ia_spectra("la_lf", from_amplitude=True)
+def la_power_spectra(
+    cosmo: ccl.Cosmology,
+    z: ArrayLike,
+    *,
+    amplitude: ArrayLike | float,
+) -> dict[str, ccl.Pk2D]:
+    """Return linear alignment power spectra.
+
+    Args:
+        cosmo: CCL cosmology.
+        z: Redshift grid.
+        amplitude: Intrinsic alignment amplitude.
+
+    Returns:
+        Linear alignment power spectra.
+    """
+    return make_ccl_alignment_power_spectra(
+        cosmo, z, amplitude=amplitude, nonlinear=False
+    )
+
+
+@register_ia_spectra("nla", from_amplitude=True)
+@register_ia_spectra("nla_z", from_amplitude=True)
+@register_ia_spectra(
+    "nla_m",
+    from_amplitude=True,
+    amplitude_requires_z=False,
+)
+@register_ia_spectra("nla_lf", from_amplitude=True)
+def nla_power_spectra(
+    cosmo: ccl.Cosmology,
+    z: ArrayLike,
+    *,
+    amplitude: ArrayLike | float,
+) -> dict[str, ccl.Pk2D]:
+    """Return nonlinear alignment power spectra.
+
+    Args:
+        cosmo: CCL cosmology.
+        z: Redshift grid.
+        amplitude: Intrinsic alignment amplitude.
+
+    Returns:
+        Nonlinear alignment power spectra.
+    """
+    return make_ccl_alignment_power_spectra(
+        cosmo, z, amplitude=amplitude, nonlinear=True
+    )

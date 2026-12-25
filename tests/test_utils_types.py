@@ -12,6 +12,7 @@ from plima.utils.types import (
     FloatArray,
     InputArray,
     ModelFunction,
+    ModelResult,
     ParameterDict,
 )
 
@@ -33,4 +34,4 @@ def test_parameter_dict_alias() -> None:
 
 def test_model_function_alias() -> None:
     """Tests that ModelFunction aliases a model callable."""
-    assert ModelFunction == Callable[..., FloatArray]
+    assert ModelFunction == Callable[..., ModelResult]

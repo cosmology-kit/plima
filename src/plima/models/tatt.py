@@ -26,18 +26,11 @@ from plima.utils.validators import (
 __all__ = [
     "tatt_amplitudes",
     "tatt_normalized_coefficients",
-    "tatt_pt_biases",
     "unity_ia_bias",
 ]
 
 
-@register_ia_model(
-    "tatt",
-    aliases=(
-        "tatt_amplitudes",
-        "tatt_a",
-    ),
-)
+@register_ia_model("tatt", amplitude=False)
 def tatt_amplitudes(
     z: ArrayLike,
     *,
@@ -191,71 +184,6 @@ def tatt_normalized_coefficients(
         "c1": np.asarray(c1, dtype=np.float64),
         "c2": np.asarray(c2, dtype=np.float64),
         "cdelta": np.asarray(cdelta, dtype=np.float64),
-    }
-
-
-def tatt_pt_biases(
-    z: ArrayLike,
-    *,
-    growth_factor: ArrayLike,
-    omega_m: float,
-    a1: float = 1.0,
-    a2: float = 0.0,
-    a1delta: float = 0.0,
-    eta1: float = 0.0,
-    eta2: float = 0.0,
-    eta1delta: float = 0.0,
-    z_pivot: float = DEFAULT_PIVOT_REDSHIFT,
-    c1_rho_critical: float = C1_RHO_CRITICAL,
-    omega_m_fid: float = 0.3,
-    use_omega_m_squared_for_c2: bool = False,
-) -> dict[str, tuple[FloatArray, FloatArray]]:
-    """Return PT bias inputs for a TATT IA tracer.
-
-    Args:
-        z: Redshift values.
-        growth_factor: Linear growth factor evaluated at ``z``.
-        omega_m: Matter density parameter for the cosmology.
-        a1: Linear tidal alignment amplitude at the pivot redshift.
-        a2: Quadratic tidal torquing amplitude at the pivot redshift.
-        a1delta: Source density weighting amplitude at the pivot redshift.
-        eta1: Redshift evolution index for ``a1``.
-        eta2: Redshift evolution index for ``a2``.
-        eta1delta: Redshift evolution index for ``a1delta``.
-        z_pivot: Pivot redshift.
-        c1_rho_critical: IA normalization constant.
-        omega_m_fid: Fiducial matter density parameter used by one ``c2``
-            convention.
-        use_omega_m_squared_for_c2: If true, use the convention with
-            ``omega_m ** 2 / omega_m_fid`` for ``c2``.
-
-    Returns:
-        Dictionary with ``c1``, ``c2``, and ``cdelta`` entries. Each entry is a
-        ``(z, coefficient)`` tuple.
-    """
-    z = as_finite_float_array(z, name="z")
-    validate_greater_than(z, threshold=-1.0, name="z")
-
-    coefficients = tatt_normalized_coefficients(
-        z,
-        growth_factor=growth_factor,
-        omega_m=omega_m,
-        a1=a1,
-        a2=a2,
-        a1delta=a1delta,
-        eta1=eta1,
-        eta2=eta2,
-        eta1delta=eta1delta,
-        z_pivot=z_pivot,
-        c1_rho_critical=c1_rho_critical,
-        omega_m_fid=omega_m_fid,
-        use_omega_m_squared_for_c2=use_omega_m_squared_for_c2,
-    )
-
-    return {
-        "c1": (z, coefficients["c1"]),
-        "c2": (z, coefficients["c2"]),
-        "cdelta": (z, coefficients["cdelta"]),
     }
 
 

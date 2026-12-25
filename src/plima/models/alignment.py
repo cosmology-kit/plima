@@ -12,7 +12,7 @@ from typing import Any
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
-from plima.models.model_registry import register_ia_model
+from plima.models.model_registry import get_model, register_ia_model
 from plima.utils.constants import (
     C1_RHO_CRITICAL,
     DEFAULT_HIGH_Z_PIVOT_REDSHIFT,
@@ -29,6 +29,7 @@ from plima.utils.validators import (
 )
 
 __all__ = [
+    "ia_amplitude",
     "alignment_amplitude",
     "alignment_mass_amplitude",
     "alignment_z_amplitude",
@@ -40,21 +41,8 @@ __all__ = [
 ]
 
 
-@register_ia_model(
-    "la",
-    aliases=(
-        "constant_la",
-        "la_constant",
-        "linear_alignment",
-    ),
-)
-@register_ia_model(
-    "nla",
-    aliases=(
-        "constant_nla",
-        "nla_constant",
-    ),
-)
+@register_ia_model("la")
+@register_ia_model("nla")
 def alignment_amplitude(
     z: ArrayLike,
     *,
@@ -77,23 +65,8 @@ def alignment_amplitude(
     return np.full_like(z, float(a_ia), dtype=np.float64)
 
 
-@register_ia_model(
-    "la_z",
-    aliases=(
-        "z_la",
-        "redshift_la",
-        "la_redshift",
-        "linear_alignment_redshift",
-    ),
-)
-@register_ia_model(
-    "nla_z",
-    aliases=(
-        "z_nla",
-        "redshift_nla",
-        "nla_redshift",
-    ),
-)
+@register_ia_model("la_z")
+@register_ia_model("nla_z")
 def alignment_z_amplitude(
     z: ArrayLike,
     *,
@@ -133,25 +106,8 @@ def alignment_z_amplitude(
     return a_ia + b_ia * (scale_factor / pivot_scale_factor - 1.0)
 
 
-@register_ia_model(
-    "la_m",
-    aliases=(
-        "m_la",
-        "mass_la",
-        "la_mass",
-        "halo_mass_la",
-        "linear_alignment_mass",
-    ),
-)
-@register_ia_model(
-    "nla_m",
-    aliases=(
-        "m_nla",
-        "mass_nla",
-        "nla_mass",
-        "halo_mass_nla",
-    ),
-)
+@register_ia_model("la_m")
+@register_ia_model("nla_m")
 def alignment_mass_amplitude(
     *,
     a_ia: float,
@@ -352,25 +308,8 @@ def red_fraction_from_luminosity_functions(
     return fraction
 
 
-@register_ia_model(
-    "la_lf",
-    aliases=(
-        "lf_la",
-        "luminosity_la",
-        "luminosity_function_la",
-        "la_luminosity_function",
-        "linear_alignment_luminosity_function",
-    ),
-)
-@register_ia_model(
-    "nla_lf",
-    aliases=(
-        "lf_nla",
-        "luminosity_nla",
-        "luminosity_function_nla",
-        "nla_luminosity_function",
-    ),
-)
+@register_ia_model("la_lf")
+@register_ia_model("nla_lf")
 def alignment_lf_amplitude(
     z: ArrayLike,
     luminosity_weighted_average: ArrayLike,
@@ -428,3 +367,31 @@ def alignment_lf_amplitude(
     )
 
     return redshift_amplitude * red_fraction * luminosity_weighted_average
+
+
+def ia_amplitude(
+    model: str,
+    **kwargs: Any,
+) -> NDArray[np.float64]:
+    """Return the amplitude of a registered alignment model.
+
+    Args:
+        model: Registered alignment model name.
+        **kwargs: Physical parameters of the selected amplitude model.
+
+    Returns:
+        Intrinsic alignment amplitude.
+
+    Raises:
+        KeyError: If the model is not registered.
+        ValueError: If the model does not return an alignment amplitude.
+        TypeError: If model parameters are missing or unexpected.
+    """
+    function = get_model(model)
+
+    if not getattr(function, "_plima_amplitude", False):
+        raise ValueError(f"Model {model!r} requires explicit power spectra.")
+
+    amplitude = function(**kwargs)
+
+    return np.asarray(amplitude, dtype=np.float64)

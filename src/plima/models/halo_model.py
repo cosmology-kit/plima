@@ -20,13 +20,7 @@ __all__ = [
 ]
 
 
-@register_ia_model(
-    "halo_model",
-    aliases=(
-        "hm_ia",
-        "halo_model_ia",
-    ),
-)
+@register_ia_model("halo_model", amplitude=False)
 def halo_model_ia_parameters(
     z: ArrayLike,
     *,

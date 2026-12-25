@@ -8,6 +8,7 @@ import numpy as np
 import pyccl as ccl
 from numpy.typing import ArrayLike
 
+from plima.backends.ccl.spectrum_registry import register_ia_spectra
 from plima.utils.constants import C1_RHO_CRITICAL
 from plima.utils.types import FloatArray
 from plima.utils.validators import (
@@ -202,10 +203,10 @@ def make_ccl_halo_model_ia_power_spectra(
 
     c_ia = halo_model_nla_prefactor(cosmo, a, a_ia=a_ia)
 
-    if use_linear_2h:
-        matter_power = cosmo.linear_matter_power(k, a)
-    else:
-        matter_power = cosmo.nonlin_matter_power(k, a)
+    pk_matter = (
+        cosmo.get_linear_power() if use_linear_2h else cosmo.get_nonlin_power()
+    )
+    matter_power = pk_matter(k, a)
 
     matter_power = _power_grid(
         matter_power,
@@ -224,6 +225,7 @@ def make_ccl_halo_model_ia_power_spectra(
         cosmo,
         hmc,
         satellite_shear,
+        prof_2pt=ccl.halos.Profile2ptHOD(),
         get_2h=False,
         a_arr=a,
         lk_arr=np.log(k),
@@ -234,6 +236,7 @@ def make_ccl_halo_model_ia_power_spectra(
         hmc,
         satellite_shear,
         get_1h=False,
+        p_of_k_a=pk_matter,
         a_arr=a,
         lk_arr=np.log(k),
     )
@@ -282,6 +285,7 @@ def make_ccl_halo_model_ia_power_spectra(
         matter_profile,
         prof2=satellite_shear,
         get_1h=False,
+        p_of_k_a=pk_matter,
         a_arr=a,
         lk_arr=np.log(k),
     )
@@ -293,7 +297,7 @@ def make_ccl_halo_model_ia_power_spectra(
         "ii_2h_ss": ii_2h_ss,
         "ii_2h_cs": ii_2h_cs,
         "ii_2h_cc": ii_2h_cc,
-        "ii_total": ii_1h_ss + ii_2h_ss + ii_2h_cs + ii_2h_cc,
+        "ii_total": ii_1h_ss + ii_2h_ss + 2 * ii_2h_cs + ii_2h_cc,
         "gi_1h_s": gi_1h_s,
         "gi_2h_s": gi_2h_s,
         "gi_2h_c": gi_2h_c,
@@ -413,6 +417,7 @@ def make_ccl_halo_model_windowed_power_spectra(
     }
 
 
+@register_ia_spectra("halo_model")
 def make_ccl_halo_model_power_spectra(
     cosmo: Any,
     *,
@@ -425,8 +430,8 @@ def make_ccl_halo_model_power_spectra(
     k_2h: float | None = None,
     mass_def: str = "200m",
     use_linear_2h: bool = True,
-) -> dict[str, Any]:
-    """Return CCL halo model IA components and windowed spectra.
+) -> dict[str, ccl.Pk2D]:
+    """Return windowed halo model intrinsic alignment spectra.
 
     Args:
         cosmo: CCL cosmology object.
@@ -442,7 +447,7 @@ def make_ccl_halo_model_power_spectra(
             terms.
 
     Returns:
-        Dictionary containing raw components and windowed spectra.
+        Matter intrinsic and intrinsic intrinsic power spectra.
     """
     components = make_ccl_halo_model_ia_power_spectra(
         cosmo,
@@ -466,6 +471,6 @@ def make_ccl_halo_model_power_spectra(
     )
 
     return {
-        "components": components,
-        "spectra": spectra,
+        "matter_intrinsic": spectra["gi"],
+        "intrinsic_intrinsic": spectra["ii"],
     }
