@@ -7,7 +7,7 @@ name = "plima"
 dynamic = ["version"]
 description = "Intrinsic alignment modeling tools for cosmology."
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 
 license = "MIT"
 license-files = ["LICENSE*"]
@@ -20,6 +20,10 @@ classifiers = [
   "Intended Audience :: Science/Research",
   "Operating System :: OS Independent",
   "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
   "Topic :: Scientific/Engineering :: Astronomy",
   "Topic :: Scientific/Engineering :: Physics",
 ]
@@ -78,7 +82,7 @@ markers = [
 
 [tool.ruff]
 line-length = 79
-target-version = "py310"
+target-version = "py311"
 src = ["src", "tests"]
 include = ["src/**/*.py", "tests/**/*.py"]
 exclude = ["src/plima/_version.py"]
@@ -95,23 +99,16 @@ convention = "google"
 
 [tool.tox]
 requires = ["tox>=4.22"]
-labels = { test = ["py310", "py311", "py312", "py313"] }
+labels = { test = ["py311", "py312", "py313", "py314"] }
 envlist = [
   "do",
   "docs",
   "docs-releases",
   "lint",
-  "py310",
   "py311",
   "py312",
   "py313",
-]
-
-[tool.tox.env.py310]
-description = "Run unit tests under Python 3.10"
-extras = ["dev"]
-commands = [
-  ["pytest", "-q"],
+  "py314",
 ]
 
 [tool.tox.env.py311]
@@ -130,6 +127,13 @@ commands = [
 
 [tool.tox.env.py313]
 description = "Run unit tests under Python 3.13"
+extras = ["dev"]
+commands = [
+  ["pytest", "-q"],
+]
+
+[tool.tox.env.py314]
+description = "Run unit tests under Python 3.14"
 extras = ["dev"]
 commands = [
   ["pytest", "-q"],
