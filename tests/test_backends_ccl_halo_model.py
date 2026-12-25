@@ -13,7 +13,7 @@ from plima.backends.ccl.halo_model import (
     _evaluate_pk2d_grid,
     _pk2d_from_array,
     _power_grid,
-    halo_model_nla_prefactor,
+    halo_model_central_response,
     make_ccl_halo_model_ia_power_spectra,
     make_ccl_halo_model_power_spectra,
     make_ccl_halo_model_windowed_power_spectra,
@@ -70,15 +70,15 @@ def dummy_ia_power_spectra(
     }
 
 
-def test_halo_model_nla_prefactor_matches_expected_formula(
+def test_halo_model_central_response_matches_expected_formula(
     cosmo: ccl.Cosmology,
     a: np.ndarray,
 ) -> None:
-    """Tests that the NLA prefactor matches the expected CCL formula."""
+    """Tests that the central alignment response matches the expected CCL formula."""
     a_ia = 2.5
     c1_rho_critical = 0.02
 
-    prefactor = halo_model_nla_prefactor(
+    response = halo_model_central_response(
         cosmo,
         a,
         a_ia=a_ia,
@@ -86,24 +86,24 @@ def test_halo_model_nla_prefactor_matches_expected_formula(
     )
 
     expected = (
-        a_ia * c1_rho_critical * cosmo["Omega_m"] / cosmo.growth_factor(a)
+        -a_ia * c1_rho_critical * cosmo["Omega_m"] / cosmo.growth_factor(a)
     )
 
-    np.testing.assert_allclose(prefactor, expected)
-    assert prefactor.dtype == np.float64
-    assert prefactor.shape == a.shape
+    np.testing.assert_allclose(response, expected)
+    assert response.dtype == np.float64
+    assert response.shape == a.shape
 
 
-def test_halo_model_nla_prefactor_uses_default_normalization(
+def test_halo_model_central_response_uses_default_normalization(
     cosmo: ccl.Cosmology,
     a: np.ndarray,
 ) -> None:
-    """Tests that the NLA prefactor uses the shared default normalization."""
-    prefactor = halo_model_nla_prefactor(cosmo, a)
+    """Tests that the central alignment response uses the shared default normalization."""
+    response = halo_model_central_response(cosmo, a)
 
-    expected = C1_RHO_CRITICAL * cosmo["Omega_m"] / cosmo.growth_factor(a)
+    expected = -C1_RHO_CRITICAL * cosmo["Omega_m"] / cosmo.growth_factor(a)
 
-    np.testing.assert_allclose(prefactor, expected)
+    np.testing.assert_allclose(response, expected)
 
 
 def test_pk2d_from_array_evaluates_input_grid(
@@ -408,20 +408,20 @@ def test_pk2d_from_array_rejects_nonfinite_values(
         _pk2d_from_array(k=k, a=a, pk=pk)
 
 
-def test_halo_model_nla_prefactor_rejects_scalar_scale_factor(
+def test_halo_model_central_response_rejects_scalar_scale_factor(
     cosmo: ccl.Cosmology,
 ) -> None:
-    """Tests that the NLA prefactor rejects scalar scale factors."""
+    """Tests that the central alignment response rejects scalar scale factors."""
     with pytest.raises(ValueError, match="a"):
-        halo_model_nla_prefactor(cosmo, 0.5)
+        halo_model_central_response(cosmo, 0.5)
 
 
-def test_halo_model_nla_prefactor_rejects_multidimensional_scale_factor(
+def test_halo_model_central_response_rejects_multidimensional_scale_factor(
     cosmo: ccl.Cosmology,
 ) -> None:
-    """Tests that the NLA prefactor rejects multidimensional scale factors."""
+    """Tests that the central alignment response rejects multidimensional scale factors."""
     with pytest.raises(ValueError, match="a must be one dimensional."):
-        halo_model_nla_prefactor(cosmo, np.array([[0.5, 1.0]]))
+        halo_model_central_response(cosmo, np.array([[0.5, 1.0]]))
 
 
 @pytest.mark.parametrize(

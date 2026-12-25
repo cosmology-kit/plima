@@ -10,6 +10,7 @@ import pyccl as ccl
 from numpy.typing import ArrayLike
 
 from plima.backends.ccl.spectrum_registry import register_ia_spectra
+from plima.models.alignment import alignment_response
 from plima.models.halo_model import halo_model_ia_parameters
 from plima.utils.constants import C1_RHO_CRITICAL, DEFAULT_PIVOT_REDSHIFT
 from plima.utils.types import FloatArray
@@ -20,30 +21,30 @@ from plima.utils.validators import (
 )
 
 __all__ = [
-    "halo_model_nla_prefactor",
+    "halo_model_central_response",
     "make_ccl_halo_model_ia_power_spectra",
     "make_ccl_halo_model_windowed_power_spectra",
     "make_ccl_halo_model_power_spectra",
 ]
 
 
-def halo_model_nla_prefactor(
+def halo_model_central_response(
     cosmo: Any,
     a: ArrayLike,
     *,
     a_ia: ArrayLike = 1.0,
     c1_rho_critical: float = C1_RHO_CRITICAL,
 ) -> FloatArray:
-    """Return the NLA intrinsic alignment prefactor.
+    """Return the signed central intrinsic alignment response.
 
     Args:
         cosmo: CCL cosmology object.
         a: Scale factor values.
         a_ia: Intrinsic alignment amplitude.
-        c1_rho_critical: IA normalization constant.
+        c1_rho_critical: Positive IA normalization constant.
 
     Returns:
-        NLA prefactor evaluated at each scale factor.
+        Signed alignment response evaluated at each scale factor.
 
     Raises:
         ValueError: If any numerical input is not finite.
@@ -57,12 +58,11 @@ def halo_model_nla_prefactor(
         raise ValueError(msg)
 
     validate_positive(a, name="a")
-    validate_finite(a_ia, name="a_ia")
-    validate_finite(c1_rho_critical, name="c1_rho_critical")
-
-    return np.asarray(
-        a_ia * c1_rho_critical * cosmo["Omega_m"] / cosmo.growth_factor(a),
-        dtype=np.float64,
+    return alignment_response(
+        cosmo.growth_factor(a),
+        cosmo["Omega_m"],
+        amplitude=a_ia,
+        c1_rho_critical=c1_rho_critical,
     )
 
 
@@ -297,7 +297,9 @@ def make_ccl_halo_model_ia_power_spectra(
             "gi_1h_s": gi_1h_s,
         }
 
-    c_ia = halo_model_nla_prefactor(cosmo, a, a_ia=parameters["a_ia"])
+    central_response = halo_model_central_response(
+        cosmo, a, a_ia=parameters["a_ia"]
+    )
 
     pk_matter = (
         cosmo.get_linear_power() if use_linear_2h else cosmo.get_nonlin_power()
@@ -311,10 +313,10 @@ def make_ccl_halo_model_ia_power_spectra(
         name="matter_power",
     )
 
-    c_pk_lin = _pk2d_from_array(
+    central_matter_pk = _pk2d_from_array(
         k=k,
         a=a,
-        pk=c_ia.reshape(-1, 1) * matter_power,
+        pk=central_response[:, None] * matter_power,
     )
 
     ii_2h_ss = satellite_power(
@@ -323,23 +325,23 @@ def make_ccl_halo_model_ia_power_spectra(
         p_of_k_a=pk_matter,
     )
 
-    bias_gamma = evaluate_satellite_integral(
+    satellite_bias = evaluate_satellite_integral(
         ccl.halos.halomod_bias_1pt,
         satellite_shear,
     )
 
-    pk_b_gamma = _pk2d_from_array(
+    satellite_bias_pk = _pk2d_from_array(
         k=k,
         a=a,
-        pk=-bias_gamma,
+        pk=satellite_bias,
     )
 
-    ii_2h_cs = c_pk_lin * pk_b_gamma
+    ii_2h_cs = central_matter_pk * satellite_bias_pk
 
     ii_2h_cc = _pk2d_from_array(
         k=k,
         a=a,
-        pk=c_ia[:, None] ** 2 * matter_power,
+        pk=central_response[:, None] ** 2 * matter_power,
     )
 
     gi_2h_s = satellite_power(
@@ -349,7 +351,7 @@ def make_ccl_halo_model_ia_power_spectra(
         p_of_k_a=pk_matter,
     )
 
-    gi_2h_c = -1.0 * c_pk_lin
+    gi_2h_c = central_matter_pk
 
     return {
         "ii_1h_ss": ii_1h_ss,
@@ -422,7 +424,7 @@ def make_ccl_halo_model_windowed_power_spectra(
     validate_positive(k_1h, name="k_1h")
     validate_positive(k_2h, name="k_2h")
 
-    c_ia = halo_model_nla_prefactor(cosmo, a, a_ia=a_ia)
+    central_response = halo_model_central_response(cosmo, a, a_ia=a_ia)
     matter_power = _power_grid(
         cosmo.nonlin_matter_power(k, a),
         k=k,
@@ -436,13 +438,13 @@ def make_ccl_halo_model_windowed_power_spectra(
     ii_nla = _pk2d_from_array(
         k=k,
         a=a,
-        pk=c_ia.reshape(-1, 1) ** 2 * matter_power * two_halo_window,
+        pk=central_response[:, None] ** 2 * matter_power * two_halo_window,
     )
 
     gi_nla = _pk2d_from_array(
         k=k,
         a=a,
-        pk=-c_ia.reshape(-1, 1) * matter_power * two_halo_window,
+        pk=central_response[:, None] * matter_power * two_halo_window,
     )
 
     ii_1h_values = _evaluate_pk2d_grid(
