@@ -7,7 +7,7 @@ import pyccl as ccl
 import pyccl.nl_pt as pt
 import pytest
 
-from plima import register_ia_model
+from plima import ia_lum_amp, ia_pk, register_ia_model
 from plima.models import model_registry
 from plima.models.tatt import (
     ta_amps,
@@ -418,3 +418,132 @@ def test_registered_custom_tatt_model(
 
     for name in expected:
         np.testing.assert_array_equal(actual[name], expected[name])
+
+
+@pytest.mark.parametrize("b_ta", [0.0, 1.0, -0.5, 2.0])
+def test_tatt_density_weighting(b_ta: float) -> None:
+    """Tests that density weighting follows the evolved TA amplitude."""
+    z = np.linspace(0.0, 2.0, 16)
+
+    actual = tatt_coeffs(
+        z,
+        growth_factor=1.0 / (1.0 + z),
+        omega_m=0.3,
+        a1=1.5,
+        eta1=0.8,
+        b_ta=b_ta,
+    )
+
+    np.testing.assert_allclose(actual["cdelta"], b_ta * actual["c1"])
+
+
+def test_tatt_array_amplitudes() -> None:
+    """Tests that TATT accepts precomputed evolving amplitudes."""
+    z = np.linspace(0.0, 2.0, 16)
+    a1 = 1.0 + z
+    a2 = -0.5 * z
+    a1delta = 0.3 * z
+
+    actual = tatt_amps(
+        z,
+        a1=a1,
+        a2=a2,
+        a1delta=a1delta,
+    )
+
+    np.testing.assert_array_equal(actual["a1"], a1)
+    np.testing.assert_array_equal(actual["a2"], a2)
+    np.testing.assert_array_equal(actual["a1delta"], a1delta)
+
+
+def test_tatt_evolving_density_weighting() -> None:
+    """Tests that density weighting accepts evolving bias arrays."""
+    z = np.linspace(0.0, 2.0, 16)
+    a1 = 1.0 + z
+    bias = 0.5 + z
+
+    actual = tatt_amps(z, a1=a1, b_ta=bias)
+
+    np.testing.assert_allclose(actual["a1delta"], bias * a1)
+
+
+def test_ta_density_weighting() -> None:
+    """Tests that TA supports tied density weighting."""
+    z = np.linspace(0.0, 2.0, 16)
+
+    actual = ta_amps(z, a1=1.5, eta1=0.8, b_ta=0.7)
+
+    np.testing.assert_allclose(actual["a1delta"], 0.7 * actual["a1"])
+    np.testing.assert_array_equal(actual["a2"], np.zeros_like(z))
+
+
+@pytest.mark.parametrize(
+    "options",
+    [
+        {"b_ta": 1.0, "a1delta": 0.0},
+        {"b_ta": 1.0, "a1delta": 0.5},
+        {"b_ta": 1.0, "eta1delta": 0.5},
+        {"b_ta": np.nan},
+        {"a1": [1.0, np.nan]},
+        {"a2": [1.0, np.inf]},
+        {"a1": [1.0, 2.0, 3.0]},
+    ],
+)
+def test_tatt_rejects_invalid_composition(options: dict) -> None:
+    """Tests that invalid or ambiguous amplitudes are rejected."""
+    with pytest.raises(ValueError):
+        tatt_amps(np.array([0.0, 1.0]), **options)
+
+
+@pytest.mark.parametrize("model", ["ta", "tatt"])
+def test_composed_tatt_spectra(model: str) -> None:
+    """Tests that composed amplitudes propagate into IA spectra."""
+    cosmo = ccl.CosmologyVanillaLCDM(
+        transfer_function="bbks",
+        matter_power_spectrum="linear",
+    )
+    z = np.linspace(0.0, 2.0, 16)
+    k = np.geomspace(1e-3, 1.0, 32)
+    a1 = ia_lum_amp(
+        z,
+        a_ia=1.5,
+        luminosity_ratio=1.0 + z,
+        beta=1.2,
+        eta=0.7,
+    )
+    bias = 0.5 + z
+
+    options = {"a2": 0.8} if model == "tatt" else {}
+
+    tied = ia_pk(
+        cosmo,
+        model,
+        k=k,
+        z=z,
+        a1=a1,
+        b_ta=bias,
+        return_ia_bb=True,
+        **options,
+    )
+    independent = ia_pk(
+        cosmo,
+        model,
+        k=k,
+        z=z,
+        a1=a1,
+        a1delta=bias * a1,
+        return_ia_bb=True,
+        **options,
+    )
+
+    assert tied.keys() == independent.keys()
+
+    a = 1.0 / (1.0 + z[::-1])
+
+    for name in tied:
+        np.testing.assert_allclose(
+            tied[name](k, a),
+            independent[name](k, a),
+            rtol=1e-12,
+            atol=0.0,
+        )
