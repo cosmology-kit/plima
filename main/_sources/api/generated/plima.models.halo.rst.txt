@@ -1,0 +1,12 @@
+plima.models.halo
+=================
+
+.. automodule:: plima.models.halo
+
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      halo_params
+   

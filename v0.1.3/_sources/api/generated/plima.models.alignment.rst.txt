@@ -1,0 +1,22 @@
+plima.models.alignment
+======================
+
+.. automodule:: plima.models.alignment
+
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      ia_amp
+      ia_const_amp
+      ia_lum_amp
+      ia_lum_broken_amp
+      ia_lumfunc_amp
+      ia_mass_amp
+      ia_mass_z_amp
+      ia_pop_amp
+      ia_response
+      ia_z_amp
+      ia_z_powlaw_amp
+   

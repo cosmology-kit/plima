@@ -1,0 +1,13 @@
+plima.backends.alignment
+========================
+
+.. automodule:: plima.backends.alignment
+
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      alignment_pk
+      resolve_alignment_model
+   

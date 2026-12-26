@@ -1,0 +1,19 @@
+plima.backends
+==============
+
+.. automodule:: plima.backends
+
+   
+.. rubric:: Modules
+
+.. autosummary::
+   :toctree:
+   :recursive:
+
+   alignment
+   builder
+   camb
+   ccl
+   classy
+   halo
+   tatt

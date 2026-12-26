@@ -1,0 +1,17 @@
+plima.backends.camb
+===================
+
+.. automodule:: plima.backends.camb
+
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      background_inputs
+      cosmology_params
+      growth_factor
+      matter_inputs
+      matter_pk_grid
+      omega_m
+   

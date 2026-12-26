@@ -1,0 +1,17 @@
+plima.backends.ccl
+==================
+
+.. automodule:: plima.backends.ccl
+
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      make_ccl_ia_tracer
+      make_cosmology_calculator
+      matter_inputs
+      pk2d_from_array
+      pk_grid
+      to_pk2d
+   

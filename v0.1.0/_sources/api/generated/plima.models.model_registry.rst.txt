@@ -1,0 +1,15 @@
+plima.models.model\_registry
+============================
+
+.. automodule:: plima.models.model_registry
+
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      get_model
+      get_model_family
+      list_models
+      register_ia_model
+   
