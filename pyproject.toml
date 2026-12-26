@@ -37,6 +37,8 @@ dependencies = [
   "fast-pt",
   "camb>=2.0.4",
   "classy>=3.4.5.0",
+  "matplotlib",
+  "cmasher",
 ]
 
 [project.optional-dependencies]
@@ -45,19 +47,12 @@ tomography = [
   "pybinny",
 ]
 
-plot = [
-  "matplotlib",
-  "cmasher",
-]
-
 docs = [
   "sphinx<9",
   "sphinx-design",
   "sphinx-copybutton",
   "furo",
   "sphinx-multiversion",
-  "matplotlib",
-  "cmasher",
   "tox",
 ]
 
@@ -154,7 +149,7 @@ commands = [
 
 [tool.tox.env.docs]
 description = "Build docs with Sphinx"
-extras = ["docs", "plot"]
+extras = ["docs"]
 allowlist_externals = ["rm"]
 commands = [
   [
@@ -176,7 +171,7 @@ commands = [
 
 [tool.tox.env.do]
 description = "Run doctests, build HTML, and open local docs"
-extras = ["docs", "plot"]
+extras = ["docs"]
 allowlist_externals = ["open", "rm"]
 commands = [
   [
@@ -211,7 +206,7 @@ commands = [
 
 [tool.tox.env.docs-releases]
 description = "Build the documentation for PLIMA releases using Sphinx"
-extras = ["docs", "plot"]
+extras = ["docs"]
 allowlist_externals = ["cp", "rm"]
 commands = [
   [

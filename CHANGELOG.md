@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Add the public PLIMA plotting style and pastel color palette.
+- Add continuous and discrete colormaps and color sampling utilities.
+- Make Matplotlib and CMasher mandatory dependencies.
+- Remove the redundant plotting extra.
+- Introduce the PLIMA radial alignment logo and visual identity.
+- Synchronize documentation colors with the plotting style.
+- Standardize plotting defaults at 300 DPI.
+- Add plotting style regression tests.
+
 - Support scalar and redshift-dependent TA, TT and TATT amplitudes.
 - Add conventional TATT density weighting through b_ta.
 - Enable composition with existing alignment amplitude models.

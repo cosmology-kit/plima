@@ -1,14 +1,24 @@
 """Tests for the public PLIMA interface."""
 
+from types import ModuleType
+
 import pytest
 
 import plima
 
 
-@pytest.mark.parametrize("name", plima.__all__)
+@pytest.mark.parametrize(
+    "name", [name for name in plima.__all__ if name != "style"]
+)
 def test_public_function(name: str) -> None:
     """Tests that exported public functions are callable."""
     assert callable(getattr(plima, name))
+
+
+def test_public_style() -> None:
+    """Tests that the plotting style is a public module."""
+    assert "style" in plima.__all__
+    assert isinstance(plima.style, ModuleType)
 
 
 def test_builtin_models_registered() -> None:

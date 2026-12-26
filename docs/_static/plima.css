@@ -1,0 +1,257 @@
+/* ==========================================================================
+   PLIMA — Furo theme
+   ========================================================================== */
+
+/* Brand colors */
+
+html[data-theme] {
+  --color-brand-primary: var(--plima-purple);
+  --color-brand-content: var(--plima-purple);
+  --color-link: var(--plima-purple);
+  --color-link--visited: var(--plima-purple);
+  --color-link--hover: var(--plima-teal);
+}
+
+/* ==========================================================================
+   Links
+   ========================================================================== */
+
+a {
+  text-decoration-color: currentColor;
+}
+
+.sidebar-tree a,
+.sidebar-tree a:visited {
+  color: var(--plima-purple);
+}
+
+.sidebar-tree a:hover {
+  color: var(--plima-teal);
+}
+
+/* ==========================================================================
+   Brand header
+   ========================================================================== */
+
+.sidebar-brand img {
+  height: 110px;
+  width: auto;
+  max-width: 100%;
+  max-height: none;
+  object-fit: contain;
+}
+
+.mobile-header .brand img {
+  height: 48px;
+  width: auto;
+  object-fit: contain;
+}
+
+.sidebar-brand-text {
+  color: var(--plima-purple);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.sidebar-brand:hover .sidebar-brand-text {
+  color: var(--plima-teal);
+}
+
+/* ==========================================================================
+   Sidebar typography
+   ========================================================================== */
+
+.sidebar-container {
+  font-size: 1.02rem;
+}
+
+.sidebar-tree a {
+  font-size: 1.08rem;
+  line-height: 1.4;
+  padding: 0.15rem 0;
+}
+
+.sidebar-tree .caption-text {
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+.sidebar-search input {
+  font-size: 1.02rem;
+}
+
+.sidebar-tree li {
+  margin-bottom: 0.15rem;
+}
+
+/* ==========================================================================
+   Headings
+   ========================================================================== */
+
+.content h1 {
+  color: var(--plima-purple);
+  border-bottom: 3px solid var(--plima-purple);
+  padding-bottom: 0.3em;
+}
+
+.content h2 {
+  color: var(--plima-blue);
+  border-bottom: 2px solid var(--plima-blue);
+  padding-bottom: 0.25em;
+}
+
+.content h3,
+.content h4,
+.content h5,
+.content h6 {
+  color: var(--plima-teal);
+}
+
+.headerlink:hover {
+  color: var(--plima-mint);
+}
+
+/* ==========================================================================
+   Syntax highlighting
+   ========================================================================== */
+
+.highlight :is(.k, .kd, .kn, .kp, .kr, .kt) {
+  color: var(--plima-purple);
+  font-weight: 600;
+}
+
+.highlight :is(.nf, .fm, .nc, .ne, .nn) {
+  color: var(--plima-blue);
+}
+
+.highlight :is(.s, .s1, .s2, .sa, .sb, .sc, .sd, .se, .si) {
+  color: var(--plima-teal);
+}
+
+.highlight :is(.m, .mi, .mf, .mh, .mo) {
+  color: var(--plima-blue);
+}
+
+.highlight :is(.o, .ow) {
+  color: var(--plima-purple);
+}
+
+.highlight :is(.c, .ch, .cm, .c1, .cs, .cp) {
+  color: var(--color-foreground-secondary);
+  font-style: italic;
+}
+
+/* ==========================================================================
+   API signatures
+   ========================================================================== */
+
+.sig .sig-name,
+code.descname {
+  color: var(--plima-blue);
+}
+
+.sig .k {
+  color: var(--plima-purple);
+}
+
+a.reference code {
+  color: var(--plima-purple);
+}
+
+/* ==========================================================================
+   Admonitions
+   ========================================================================== */
+
+.admonition:is(.note, .tip, .hint, .important) {
+  border-left: 0.25rem solid var(--plima-teal);
+}
+
+.admonition:is(.warning, .caution, .attention, .danger, .error) {
+  border-left: 0.25rem solid var(--plima-purple);
+}
+
+/* ==========================================================================
+   Sphinx-design cards
+   ========================================================================== */
+
+.sd-card {
+  border-radius: 10px;
+}
+
+.sd-card-header,
+.sd-card-title {
+  color: var(--plima-purple);
+}
+
+.sd-card:hover .sd-card-title {
+  color: var(--plima-teal);
+}
+
+/* ==========================================================================
+   Tables
+   ========================================================================== */
+
+table.plima-table {
+  width: 100%;
+  margin: 1.5rem 0 2rem;
+  border-collapse: separate;
+  border-spacing: 0;
+  border: 1px solid var(--plima-purple);
+  border-radius: 10px;
+  overflow: hidden;
+  font-size: 0.96rem;
+}
+
+table.plima-table thead th {
+  background: color-mix(
+    in srgb,
+    var(--plima-purple) 20%,
+    var(--color-background-primary)
+  );
+  color: var(--color-foreground-primary);
+  font-weight: 600;
+  padding: 0.65rem 0.95rem;
+  border-bottom: 2px solid var(--plima-purple);
+}
+
+table.plima-table tbody td {
+  padding: 0.6rem 0.9rem;
+  vertical-align: top;
+  border-bottom: 1px solid var(--color-background-border);
+}
+
+table.plima-table tbody tr:nth-child(odd) {
+  background: color-mix(
+    in srgb,
+    var(--plima-purple) 8%,
+    var(--color-background-primary)
+  );
+}
+
+table.plima-table tbody tr:nth-child(even) {
+  background: color-mix(
+    in srgb,
+    var(--plima-teal) 8%,
+    var(--color-background-primary)
+  );
+}
+
+table.plima-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+table.plima-table tbody td:first-child {
+  font-weight: 600;
+  color: var(--plima-purple);
+}
+
+/* ==========================================================================
+   Figures
+   ========================================================================== */
+
+div.plot-directive img,
+div.figure img,
+figure img {
+  max-width: 100%;
+  height: auto;
+}

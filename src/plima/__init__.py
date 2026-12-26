@@ -1,5 +1,6 @@
 """Python library for intrinsic alignment models and power spectra."""
 
+from plima import style
 from plima.backends.alignment import alignment_pk
 from plima.backends.builder import ia_pk
 from plima.backends.ccl import make_ccl_ia_tracer
@@ -56,6 +57,7 @@ __all__ = [
     "list_models",
     "make_ccl_ia_tracer",
     "register_ia_model",
+    "style",
     "ta_amps",
     "tatt_amps",
     "tatt_coeffs",

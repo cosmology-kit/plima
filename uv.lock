@@ -1767,7 +1767,9 @@ dependencies = [
     { name = "astropy" },
     { name = "camb" },
     { name = "classy" },
+    { name = "cmasher" },
     { name = "fast-pt" },
+    { name = "matplotlib" },
     { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
     { name = "py-lfkit" },
@@ -1784,18 +1786,12 @@ dev = [
     { name = "tox" },
 ]
 docs = [
-    { name = "cmasher" },
     { name = "furo" },
-    { name = "matplotlib" },
     { name = "sphinx" },
     { name = "sphinx-copybutton" },
     { name = "sphinx-design" },
     { name = "sphinx-multiversion" },
     { name = "tox" },
-]
-plot = [
-    { name = "cmasher" },
-    { name = "matplotlib" },
 ]
 tomography = [
     { name = "pybinny" },
@@ -1806,12 +1802,10 @@ requires-dist = [
     { name = "astropy" },
     { name = "camb", specifier = ">=2.0.4" },
     { name = "classy", specifier = ">=3.4.5.0" },
-    { name = "cmasher", marker = "extra == 'docs'" },
-    { name = "cmasher", marker = "extra == 'plot'" },
+    { name = "cmasher" },
     { name = "fast-pt" },
     { name = "furo", marker = "extra == 'docs'" },
-    { name = "matplotlib", marker = "extra == 'docs'" },
-    { name = "matplotlib", marker = "extra == 'plot'" },
+    { name = "matplotlib" },
     { name = "numpy", specifier = ">=1.23" },
     { name = "py-lfkit", specifier = ">=1.2.0" },
     { name = "pybinny", marker = "extra == 'tomography'" },
@@ -1827,7 +1821,7 @@ requires-dist = [
     { name = "tox", marker = "extra == 'dev'", specifier = ">=4.22" },
     { name = "tox", marker = "extra == 'docs'" },
 ]
-provides-extras = ["tomography", "plot", "docs", "dev"]
+provides-extras = ["tomography", "docs", "dev"]
 
 [[package]]
 name = "pluggy"
