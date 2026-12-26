@@ -42,9 +42,10 @@ def tatt_amps(
     z: ArrayLike | None = None,
     *,
     a: ArrayLike | None = None,
-    a1: float = 1.0,
-    a2: float = 0.0,
-    a1delta: float = 0.0,
+    a1: ArrayLike = 1.0,
+    a2: ArrayLike = 0.0,
+    a1delta: ArrayLike | None = None,
+    b_ta: ArrayLike | None = None,
     eta1: float = 0.0,
     eta2: float = 0.0,
     eta1delta: float = 0.0,
@@ -52,12 +53,20 @@ def tatt_amps(
 ) -> dict[str, FloatArray]:
     """Return redshift dependent TATT amplitudes.
 
+    Amplitudes may be scalars or arrays broadcastable to the redshift
+    grid. Redshift power laws multiply the supplied amplitudes.
+    Use zero evolution indices for precomputed evolving amplitudes.
+    When b_ta is supplied, a1delta(z) = b_ta(z) * a1(z).
+
     Args:
         z: Redshift values.
         a: Scale factor values supplied instead of z.
-        a1: Linear tidal alignment amplitude at the pivot redshift.
-        a2: Quadratic tidal torquing amplitude at the pivot redshift.
-        a1delta: Source density weighting amplitude at the pivot redshift.
+        a1: Scalar or redshift-dependent tidal alignment amplitude.
+        a2: Scalar or redshift-dependent tidal torquing amplitude.
+        a1delta: Independent scalar or redshift-dependent density
+            weighting amplitude. Defaults to zero.
+        b_ta: Scalar or redshift-dependent density weighting bias.
+            Mutually exclusive with independent density weighting.
         eta1: Redshift evolution index for ``a1``.
         eta2: Redshift evolution index for ``a2``.
         eta1delta: Redshift evolution index for ``a1delta``.
@@ -73,9 +82,6 @@ def tatt_amps(
     """
     z = resolve_z(z, a=a)
 
-    validate_finite(a1, name="a1")
-    validate_finite(a2, name="a2")
-    validate_finite(a1delta, name="a1delta")
     validate_finite(eta1, name="eta1")
     validate_finite(eta2, name="eta2")
     validate_finite(eta1delta, name="eta1delta")
@@ -84,13 +90,49 @@ def tatt_amps(
 
     redshift_ratio = (1.0 + z) / (1.0 + z_pivot)
 
+    if b_ta is not None:
+        if a1delta is not None or eta1delta != 0.0:
+            raise ValueError(
+                "Supply either b_ta or independent density weighting."
+            )
+
+    a1_z = (
+        np.broadcast_to(
+            as_finite_float_array(a1, name="a1"),
+            z.shape,
+        )
+        * redshift_ratio**eta1
+    )
+
+    a2_z = (
+        np.broadcast_to(
+            as_finite_float_array(a2, name="a2"),
+            z.shape,
+        )
+        * redshift_ratio**eta2
+    )
+
+    if b_ta is not None:
+        a1delta_z = a1_z * np.broadcast_to(
+            as_finite_float_array(b_ta, name="b_ta"),
+            z.shape,
+        )
+    else:
+        a1delta_z = (
+            np.broadcast_to(
+                as_finite_float_array(
+                    0.0 if a1delta is None else a1delta,
+                    name="a1delta",
+                ),
+                z.shape,
+            )
+            * redshift_ratio**eta1delta
+        )
+
     return {
-        "a1": np.asarray(a1 * redshift_ratio**eta1, dtype=np.float64),
-        "a2": np.asarray(a2 * redshift_ratio**eta2, dtype=np.float64),
-        "a1delta": np.asarray(
-            a1delta * redshift_ratio**eta1delta,
-            dtype=np.float64,
-        ),
+        "a1": as_finite_float_array(a1_z, name="a1"),
+        "a2": as_finite_float_array(a2_z, name="a2"),
+        "a1delta": as_finite_float_array(a1delta_z, name="a1delta"),
     }
 
 
@@ -99,8 +141,9 @@ def ta_amps(
     z: ArrayLike | None = None,
     *,
     a: ArrayLike | None = None,
-    a1: float = 1.0,
-    a1delta: float = 0.0,
+    a1: ArrayLike = 1.0,
+    a1delta: ArrayLike | None = None,
+    b_ta: ArrayLike | None = None,
     eta1: float = 0.0,
     eta1delta: float = 0.0,
     z_pivot: float = DEFAULT_PIVOT_REDSHIFT,
@@ -111,7 +154,9 @@ def ta_amps(
         z: Redshift values.
         a: Scale factor values supplied instead of z.
         a1: Linear tidal alignment amplitude.
-        a1delta: Source density weighting amplitude.
+        a1delta: Independent density weighting amplitude.
+        b_ta: Scalar or redshift-dependent density weighting bias.
+            Mutually exclusive with independent density weighting.
         eta1: Redshift evolution index for ``a1``.
         eta1delta: Redshift evolution index for ``a1delta``.
         z_pivot: Pivot redshift.
@@ -125,6 +170,7 @@ def ta_amps(
         a1=a1,
         a2=0.0,
         a1delta=a1delta,
+        b_ta=b_ta,
         eta1=eta1,
         eta1delta=eta1delta,
         z_pivot=z_pivot,
@@ -136,7 +182,7 @@ def tt_amps(
     z: ArrayLike | None = None,
     *,
     a: ArrayLike | None = None,
-    a2: float = 1.0,
+    a2: ArrayLike = 1.0,
     eta2: float = 0.0,
     z_pivot: float = DEFAULT_PIVOT_REDSHIFT,
 ) -> dict[str, FloatArray]:
@@ -173,7 +219,7 @@ def tatt_coeffs(
     c1_rho_critical: float = C1_RHO_CRITICAL,
     omega_m_fid: float = 0.3,
     use_omega_m_squared_for_c2: bool = False,
-    **kwargs: float,
+    **kwargs: ArrayLike | None,
 ) -> dict[str, FloatArray]:
     """Return normalized TATT coefficients.
 

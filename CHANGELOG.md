@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Support scalar and redshift-dependent TA, TT and TATT amplitudes.
+- Add conventional TATT density weighting through b_ta.
+- Enable composition with existing alignment amplitude models.
+
 - Add redshift power-law LA and NLA models.
 - Add luminosity and broken luminosity power-law alignment models.
 - Add redshift evolving halo mass alignment models.
