@@ -7,22 +7,23 @@ from numpy.typing import ArrayLike
 
 from plima.models.model_registry import register_ia_model
 from plima.utils.constants import DEFAULT_PIVOT_REDSHIFT
+from plima.utils.converters import resolve_z
 from plima.utils.types import FloatArray
 from plima.utils.validators import (
-    as_finite_float_array,
     validate_finite,
     validate_greater_than,
 )
 
 __all__ = [
-    "halo_model_ia_parameters",
+    "halo_params",
 ]
 
 
-@register_ia_model("halo_model", family="halo_model")
-def halo_model_ia_parameters(
-    z: ArrayLike,
+@register_ia_model("halo", family="halo")
+def halo_params(
+    z: ArrayLike | None = None,
     *,
+    a: ArrayLike | None = None,
     a_ia: float = 1.0,
     eta_ia: float = 0.0,
     a1h: float = 0.001,
@@ -34,6 +35,7 @@ def halo_model_ia_parameters(
 
     Args:
         z: Redshift values.
+        a: Scale factor values supplied instead of z.
         a_ia: Effective central alignment amplitude at the pivot redshift.
         eta_ia: Redshift evolution index for ``a_ia``.
         a1h: Satellite one halo alignment amplitude at the pivot redshift.
@@ -49,7 +51,7 @@ def halo_model_ia_parameters(
         ValueError: If any redshift value is less than or equal to ``-1``.
         ValueError: If ``z_pivot`` is less than or equal to ``-1``.
     """
-    z = as_finite_float_array(z, name="z")
+    z = resolve_z(z, a=a)
 
     validate_finite(a_ia, name="a_ia")
     validate_finite(eta_ia, name="eta_ia")
@@ -57,7 +59,6 @@ def halo_model_ia_parameters(
     validate_finite(eta_1h, name="eta_1h")
     validate_finite(b, name="b")
     validate_finite(z_pivot, name="z_pivot")
-    validate_greater_than(z, threshold=-1.0, name="z")
     validate_greater_than(z_pivot, threshold=-1.0, name="z_pivot")
 
     redshift_ratio = (1.0 + z) / (1.0 + z_pivot)

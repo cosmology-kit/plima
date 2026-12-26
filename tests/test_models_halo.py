@@ -1,4 +1,4 @@
-"""Unit tests for ``plima.models.halo_model``."""
+"""Unit tests for ``plima.models.halo``."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ from typing import Any
 import numpy as np
 import pytest
 
-from plima.models.halo_model import halo_model_ia_parameters
+from plima.models.halo import halo_params
 from plima.models.model_registry import (
     get_model,
     list_models,
@@ -15,11 +15,11 @@ from plima.models.model_registry import (
 from plima.utils.constants import DEFAULT_PIVOT_REDSHIFT
 
 
-def test_halo_model_ia_parameters_defaults() -> None:
+def test_halo_params_defaults() -> None:
     """Tests that halo model IA parameters use the expected defaults."""
     z = np.array([0.0, DEFAULT_PIVOT_REDSHIFT, 1.0])
 
-    parameters = halo_model_ia_parameters(z)
+    parameters = halo_params(z)
 
     assert set(parameters) == {"a_ia", "a1h", "b"}
     np.testing.assert_allclose(parameters["a_ia"], np.ones_like(z))
@@ -31,12 +31,12 @@ def test_halo_model_ia_parameters_defaults() -> None:
         assert value.shape == z.shape
 
 
-def test_halo_model_ia_parameters_evolve_with_redshift() -> None:
+def test_halo_params_evolve_with_redshift() -> None:
     """Tests that halo model IA amplitudes evolve around the pivot redshift."""
     z = np.array([0.0, 0.5, 1.0])
     z_pivot = 0.5
 
-    parameters = halo_model_ia_parameters(
+    parameters = halo_params(
         z,
         a_ia=2.0,
         eta_ia=1.5,
@@ -59,11 +59,11 @@ def test_halo_model_ia_parameters_evolve_with_redshift() -> None:
     np.testing.assert_allclose(parameters["b"], np.full_like(z, -1.2))
 
 
-def test_halo_model_ia_parameters_equal_amplitudes_at_pivot() -> None:
+def test_halo_params_equal_amplitudes_at_pivot() -> None:
     """Tests that halo model IA amplitudes equal inputs at the pivot redshift."""
     z_pivot = 0.7
 
-    parameters = halo_model_ia_parameters(
+    parameters = halo_params(
         z_pivot,
         a_ia=3.0,
         eta_ia=2.0,
@@ -78,11 +78,11 @@ def test_halo_model_ia_parameters_equal_amplitudes_at_pivot() -> None:
     np.testing.assert_allclose(parameters["b"], -1.5)
 
 
-def test_halo_model_ia_parameters_uses_default_pivot_redshift() -> None:
+def test_halo_params_uses_default_pivot_redshift() -> None:
     """Tests that halo model IA amplitudes use the shared default pivot redshift."""
     z = np.array([DEFAULT_PIVOT_REDSHIFT])
 
-    parameters = halo_model_ia_parameters(
+    parameters = halo_params(
         z,
         a_ia=2.4,
         eta_ia=7.0,
@@ -101,9 +101,9 @@ def test_halo_model_ia_parameters_uses_default_pivot_redshift() -> None:
         np.float64(0.5),
     ],
 )
-def test_halo_model_ia_parameters_accepts_scalar_redshift(z: float) -> None:
+def test_halo_params_accepts_scalar_redshift(z: float) -> None:
     """Tests that halo model IA parameters accept scalar redshift input."""
-    parameters = halo_model_ia_parameters(z)
+    parameters = halo_params(z)
 
     assert parameters["a_ia"].shape == ()
     assert parameters["a1h"].shape == ()
@@ -121,11 +121,11 @@ def test_halo_model_ia_parameters_accepts_scalar_redshift(z: float) -> None:
         np.array([0, 1, 2]),
     ],
 )
-def test_halo_model_ia_parameters_accepts_array_like_redshifts(
+def test_halo_params_accepts_array_like_redshifts(
     z: Any,
 ) -> None:
     """Tests that halo model IA parameters accept array like redshifts."""
-    parameters = halo_model_ia_parameters(z)
+    parameters = halo_params(z)
 
     expected_shape = np.asarray(z, dtype=np.float64).shape
 
@@ -137,7 +137,7 @@ def test_halo_model_ia_parameters_accepts_array_like_redshifts(
         assert value.dtype == np.float64
 
 
-def test_halo_model_ia_parameters_preserves_multidimensional_shape() -> None:
+def test_halo_params_preserves_multidimensional_shape() -> None:
     """Tests that halo model IA parameters preserve multidimensional shapes."""
     z = np.array(
         [
@@ -146,28 +146,28 @@ def test_halo_model_ia_parameters_preserves_multidimensional_shape() -> None:
         ],
     )
 
-    parameters = halo_model_ia_parameters(z)
+    parameters = halo_params(z)
 
     for value in parameters.values():
         assert value.shape == z.shape
 
 
-def test_halo_model_ia_parameters_accepts_empty_redshift_array() -> None:
+def test_halo_params_accepts_empty_redshift_array() -> None:
     """Tests that halo model IA parameters accept empty redshift arrays."""
     z = np.array([], dtype=np.float64)
 
-    parameters = halo_model_ia_parameters(z)
+    parameters = halo_params(z)
 
     assert parameters["a_ia"].shape == (0,)
     assert parameters["a1h"].shape == (0,)
     assert parameters["b"].shape == (0,)
 
 
-def test_halo_model_ia_parameters_accepts_zero_amplitudes() -> None:
+def test_halo_params_accepts_zero_amplitudes() -> None:
     """Tests that halo model IA parameters accept zero amplitude values."""
     z = np.array([0.0, 0.5, 1.0])
 
-    parameters = halo_model_ia_parameters(
+    parameters = halo_params(
         z,
         a_ia=0.0,
         a1h=0.0,
@@ -179,11 +179,11 @@ def test_halo_model_ia_parameters_accepts_zero_amplitudes() -> None:
     np.testing.assert_allclose(parameters["b"], np.zeros_like(z))
 
 
-def test_halo_model_ia_parameters_accepts_negative_amplitudes() -> None:
+def test_halo_params_accepts_negative_amplitudes() -> None:
     """Tests that halo model IA parameters accept negative amplitude values."""
     z = np.array([0.0, 0.5, 1.0])
 
-    parameters = halo_model_ia_parameters(
+    parameters = halo_params(
         z,
         a_ia=-2.0,
         a1h=-0.3,
@@ -214,13 +214,13 @@ def test_halo_model_ia_parameters_accepts_negative_amplitudes() -> None:
         ({"z_pivot": -1.1}, "z_pivot"),
     ],
 )
-def test_halo_model_ia_parameters_rejects_invalid_inputs(
+def test_halo_params_rejects_invalid_inputs(
     kwargs: dict[str, float],
     match: str,
 ) -> None:
     """Tests that halo model IA parameters reject invalid scalar inputs."""
     with pytest.raises(ValueError, match=match):
-        halo_model_ia_parameters([0.1, 0.5], **kwargs)
+        halo_params([0.1, 0.5], **kwargs)
 
 
 @pytest.mark.parametrize(
@@ -234,15 +234,15 @@ def test_halo_model_ia_parameters_rejects_invalid_inputs(
         [[0.0, 0.1], [0.2, np.nan]],
     ],
 )
-def test_halo_model_ia_parameters_rejects_invalid_redshifts(
+def test_halo_params_rejects_invalid_redshifts(
     z: Any,
 ) -> None:
     """Tests that halo model IA parameters reject invalid redshifts."""
     with pytest.raises(ValueError, match="z"):
-        halo_model_ia_parameters(z)
+        halo_params(z)
 
 
-def test_halo_model_is_registered() -> None:
+def test_halo_is_registered() -> None:
     """Tests that the halo model is registered under its canonical name."""
-    assert "halo_model" in list_models()
-    assert get_model("halo_model") is halo_model_ia_parameters
+    assert "halo" in list_models()
+    assert get_model("halo") is halo_params

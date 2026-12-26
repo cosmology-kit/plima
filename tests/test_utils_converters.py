@@ -7,6 +7,7 @@ import pytest
 
 from plima.utils.converters import (
     redshift_to_scale_factor,
+    resolve_z,
     scale_factor_to_redshift,
 )
 
@@ -133,3 +134,40 @@ def test_tuple_input() -> None:
 
     expected = np.array([0.0, 1.0])
     np.testing.assert_allclose(result, expected)
+
+
+@pytest.mark.parametrize("z", [0.0, 0.5, 2.0, -0.5])
+def test_resolve_z_equivalent_coordinates(z: float) -> None:
+    """Tests that equivalent coordinates resolve to the same redshift."""
+    a = redshift_to_scale_factor(z)
+
+    np.testing.assert_allclose(resolve_z(z=z), z)
+    np.testing.assert_allclose(resolve_z(a=a), z)
+
+
+def test_resolve_z_preserves_order() -> None:
+    """Tests that coordinate resolution preserves input ordering."""
+    z = np.array([2.0, 0.0, 1.0])
+    a = redshift_to_scale_factor(z)
+
+    np.testing.assert_allclose(resolve_z(a=a), z)
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {},
+        {"z": 0.5, "a": 0.5},
+        {"z": -1.0},
+        {"z": np.nan},
+        {"z": np.inf},
+        {"a": 0.0},
+        {"a": -1.0},
+        {"a": np.nan},
+        {"a": np.inf},
+    ],
+)
+def test_resolve_z_invalid(kwargs: dict[str, float]) -> None:
+    """Tests that invalid coordinate specifications are rejected."""
+    with pytest.raises(ValueError):
+        resolve_z(**kwargs)

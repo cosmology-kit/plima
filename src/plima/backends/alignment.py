@@ -8,7 +8,7 @@ from typing import Any
 import numpy as np
 from numpy.typing import ArrayLike
 
-from plima.models.alignment import alignment_response, ia_amplitude
+from plima.models.alignment import ia_amp, ia_response
 from plima.models.model_registry import get_model, get_model_family
 from plima.utils.types import FloatArray
 from plima.utils.validators import (
@@ -17,12 +17,12 @@ from plima.utils.validators import (
 )
 
 __all__ = [
-    "alignment_power_spectra",
+    "alignment_pk",
     "resolve_alignment_model",
 ]
 
 
-def alignment_power_spectra(
+def alignment_pk(
     matter_power: ArrayLike,
     growth_factor: ArrayLike,
     omega_m: float,
@@ -47,7 +47,7 @@ def alignment_power_spectra(
 
     amplitude = np.broadcast_to(amplitude, growth_factor.shape)
 
-    response = alignment_response(
+    response = ia_response(
         growth_factor,
         omega_m,
         amplitude=amplitude,
@@ -86,7 +86,7 @@ def resolve_alignment_model(
         if "z" in signature(get_model(model)).parameters:
             kwargs["z"] = z
 
-        amplitude = ia_amplitude(model, **kwargs)
+        amplitude = ia_amp(model, **kwargs)
     elif kwargs:
         raise TypeError(
             "Supply either amplitude or physical parameters, not both."

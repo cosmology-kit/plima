@@ -2,11 +2,25 @@
 
 ## Unreleased
 
-- Add analytical accuracy and runtime benchmarks for LA and NLA.
-- Benchmark FAST-PT sampling convergence for TA, TT and TATT.
-- Benchmark halo mass integration convergence for both prescriptions.
-- Validate pairwise consistency across CCL, CAMB and CLASS.
-- Verify backend-independent alignment normalization.
+- Add redshift power-law LA and NLA models.
+- Add luminosity and broken luminosity power-law alignment models.
+- Add redshift evolving halo mass alignment models.
+- Add composable galaxy population alignment models.
+- Require LFKit 1.2.0 or newer.
+- Make Binny an optional tomography dependency.
+- Delegate luminosity function averages and population fractions to LFKit.
+- Remove the redundant red fraction wrapper.
+- Add LFKit interoperability regression tests.
+- Simplify public model, amplitude and power spectrum function names.
+- Rename halo model modules and registry identifiers to halo.
+- Standardize luminosity function and red fraction terminology.
+- Use redshift as the primary cosmological coordinate.
+- Accept exactly one of redshift or scale factor where applicable.
+- Centralize coordinate resolution and validation.
+- Preserve coordinate-dependent parameter ordering across backends.
+- Remove unnecessary halo coordinate conversions.
+- Validate redshift and scale factor equivalence across all backends.
+- Remove previous API names without compatibility aliases.
 
 - Add analytical accuracy and runtime benchmarks for LA and NLA.
 - Benchmark FAST-PT sampling convergence for TA, TT and TATT.
@@ -39,7 +53,6 @@
 - Unify intrinsic alignment models and power spectrum interfaces.
 - Simplify backend architecture and remove the spectrum registry.
 - Standardize wavenumber and redshift grids across backends.
-- Expose luminosity function red fractions.
 - Fix halo model dispatch and redshift evolution.
 - Add configurable halo model ingredients and HOD parameters.
 - Separate full and windowed halo model prescriptions.

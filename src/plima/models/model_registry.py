@@ -25,7 +25,7 @@ def register_ia_model(
 
     Args:
         name: Unique model name.
-        family: Spectrum family: la, nla, tatt, or halo_model.
+        family: Spectrum family: la, nla, tatt, or halo.
 
     Returns:
         Model registration decorator.
@@ -36,7 +36,7 @@ def register_ia_model(
     name = name.strip().lower()
     family = family.strip().lower()
 
-    if family not in ("la", "nla", "tatt", "halo_model"):
+    if family not in ("la", "nla", "tatt", "halo"):
         raise ValueError(f"Unknown spectrum family {family!r}.")
 
     def decorator(function: ModelFunction) -> ModelFunction:

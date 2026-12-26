@@ -12,7 +12,7 @@ __all__ = [
     "validate_positive",
     "validate_non_negative",
     "validate_greater_than",
-    "validate_fraction",
+    "validate_frac",
     "validate_grid",
     "validate_matter_inputs",
 ]
@@ -150,7 +150,7 @@ def validate_greater_than(
         raise ValueError(msg)
 
 
-def validate_fraction(
+def validate_frac(
     values: ArrayLike,
     *,
     name: str,

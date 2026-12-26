@@ -22,10 +22,10 @@ from plima.utils.validators import (
 
 __all__ = [
     "make_cosmology_calculator",
-    "make_ccl_ia_only_wl_tracer",
+    "make_ccl_ia_tracer",
     "matter_inputs",
     "pk2d_from_array",
-    "power_grid",
+    "pk_grid",
     "to_pk2d",
 ]
 
@@ -98,7 +98,7 @@ def pk2d_from_array(
     )
 
 
-def power_grid(
+def pk_grid(
     values: ArrayLike,
     *,
     k: FloatArray,
@@ -163,7 +163,7 @@ def to_pk2d(
     }
 
 
-def make_ccl_ia_only_wl_tracer(
+def make_ccl_ia_tracer(
     cosmo: ccl.Cosmology,
     z: ArrayLike,
     nz: ArrayLike,
@@ -290,14 +290,14 @@ def make_cosmology_calculator(
     adapter = camb if backend == "camb" else classy
     options = {"growth_k": growth_k} if backend == "camb" else {}
 
-    parameters = adapter.cosmology_parameters(cosmo)
+    parameters = adapter.cosmology_params(cosmo)
     background, growth = adapter.background_inputs(
         cosmo,
         a=a_background,
         **options,
     )
     omega_m = adapter.omega_m(cosmo)
-    power = adapter.matter_power_grid
+    power = adapter.matter_pk_grid
 
     linear_power = power(
         cosmo,

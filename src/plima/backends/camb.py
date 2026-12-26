@@ -17,9 +17,9 @@ if TYPE_CHECKING:
 
 __all__ = [
     "background_inputs",
-    "cosmology_parameters",
+    "cosmology_params",
     "matter_inputs",
-    "matter_power_grid",
+    "matter_pk_grid",
     "growth_factor",
     "omega_m",
 ]
@@ -47,7 +47,7 @@ def matter_inputs(
         present day matter density fraction.
     """
     return (
-        matter_power_grid(cosmo, k=k, z=z, nonlinear=nonlinear),
+        matter_pk_grid(cosmo, k=k, z=z, nonlinear=nonlinear),
         growth_factor(cosmo, z=z, growth_k=growth_k),
         omega_m(cosmo),
     )
@@ -92,7 +92,7 @@ def growth_factor(
     return np.interp(z, growth_z, delta / delta[0])
 
 
-def matter_power_grid(
+def matter_pk_grid(
     cosmo: CAMBdata,
     *,
     k: ArrayLike,
@@ -129,7 +129,7 @@ def matter_power_grid(
     return power.P(z, k, grid=True)
 
 
-def cosmology_parameters(cosmo: CAMBdata) -> dict[str, float | list[float]]:
+def cosmology_params(cosmo: CAMBdata) -> dict[str, float | list[float]]:
     """Extract cosmological parameters for CCL calculator mode.
 
     Args:

@@ -12,32 +12,32 @@ from numpy.typing import ArrayLike
 from plima.backends.ccl import (
     make_cosmology_calculator,
     pk2d_from_array,
-    power_grid,
+    pk_grid,
 )
-from plima.models.alignment import alignment_response
+from plima.models.alignment import ia_response
 from plima.models.model_registry import get_model, get_model_family
 from plima.utils.constants import C1_RHO_CRITICAL
 from plima.utils.converters import (
     redshift_to_scale_factor,
+    resolve_z,
     scale_factor_to_redshift,
 )
 from plima.utils.types import FloatArray
 from plima.utils.validators import (
     as_finite_float_array,
-    validate_finite,
     validate_grid,
     validate_positive,
 )
 
 __all__ = [
-    "halo_model_central_response",
-    "halo_model_power_components",
-    "halo_model_windowed_power_spectra",
-    "make_halo_model_power_spectra",
+    "halo_central_response",
+    "halo_pk_components",
+    "halo_windowed_pk",
+    "make_halo_pk",
 ]
 
 
-def halo_model_central_response(
+def halo_central_response(
     cosmo: Any,
     a: ArrayLike,
     *,
@@ -67,7 +67,7 @@ def halo_model_central_response(
         raise ValueError(msg)
 
     validate_positive(a, name="a")
-    return alignment_response(
+    return ia_response(
         cosmo.growth_factor(a),
         cosmo["Omega_m"],
         amplitude=a_ia,
@@ -75,12 +75,13 @@ def halo_model_central_response(
     )
 
 
-def halo_model_power_components(
+def halo_pk_components(
     cosmo: Any,
     *,
     k: ArrayLike,
-    a: ArrayLike,
-    model: str = "halo_model",
+    z: ArrayLike | None = None,
+    a: ArrayLike | None = None,
+    model: str = "halo",
     mass_def: str | ccl.halos.MassDef | None = None,
     hmc: ccl.halos.HMCalculator | None = None,
     concentration: ccl.halos.Concentration | None = None,
@@ -99,7 +100,8 @@ def halo_model_power_components(
     Args:
         cosmo: CCL cosmology or cosmology calculator.
         k: Comoving wavenumber array in inverse Mpc.
-        a: Scale factor array.
+        z: Increasing nonnegative redshifts.
+        a: Decreasing scale factors supplied instead of z.
         model: Registered halo model parameterization.
         mass_def: Halo mass definition. Defaults to the calculator's mass
             definition if supplied, otherwise ``200m``.
@@ -117,8 +119,9 @@ def halo_model_power_components(
         ValueError: If any numerical input is not finite.
         ValueError: If any wavenumber or scale factor value is not positive.
     """
-    k, a = _halo_grid(k, a)
-    parameters = _halo_parameters(model, a, **kwargs)
+    k, z = validate_grid(k, resolve_z(z, a=a))
+    a = redshift_to_scale_factor(z[::-1])
+    parameters = _resolve_halo_params(model, a, **kwargs)
 
     return _halo_components(
         cosmo,
@@ -170,7 +173,7 @@ def _halo_grid(
     return k, a
 
 
-def _halo_parameters(
+def _resolve_halo_params(
     model: str,
     a: FloatArray,
     **kwargs: Any,
@@ -188,7 +191,7 @@ def _halo_parameters(
     Raises:
         ValueError: If the model family or parameter arrays are invalid.
     """
-    if get_model_family(model) != "halo_model":
+    if get_model_family(model) != "halo":
         raise ValueError(f"{model!r} is not a halo model.")
 
     values = get_model(model)(scale_factor_to_redshift(a), **kwargs)
@@ -328,16 +331,14 @@ def _halo_components(
             "gi_1h_s": gi_1h_s,
         }
 
-    central_response = halo_model_central_response(
-        cosmo, a, a_ia=parameters["a_ia"]
-    )
+    central_response = halo_central_response(cosmo, a, a_ia=parameters["a_ia"])
 
     pk_matter = (
         cosmo.get_linear_power() if use_linear_2h else cosmo.get_nonlin_power()
     )
     matter_power = pk_matter(k, a)
 
-    matter_power = power_grid(
+    matter_power = pk_grid(
         matter_power,
         k=k,
         a=a,
@@ -397,12 +398,13 @@ def _halo_components(
     }
 
 
-def halo_model_windowed_power_spectra(
+def halo_windowed_pk(
     cosmo: Any,
     *,
     k: ArrayLike,
-    a: ArrayLike,
-    ia_power_spectra: dict[str, Any],
+    z: ArrayLike | None = None,
+    a: ArrayLike | None = None,
+    ia_pk: dict[str, Any],
     a_ia: ArrayLike = 1.0,
     k_1h: float | None = None,
     k_2h: float | None = None,
@@ -416,10 +418,12 @@ def halo_model_windowed_power_spectra(
     Args:
         cosmo: CCL cosmology or cosmology calculator.
         k: Comoving wavenumber array in inverse Mpc.
-        a: Scale factor array.
-        ia_power_spectra: Output from
-            ``halo_model_power_components``.
-        a_ia: Effective central intrinsic alignment amplitude.
+        z: Increasing nonnegative redshifts.
+        a: Decreasing scale factors supplied instead of z.
+        ia_pk: Output from
+            ``halo_pk_components``.
+        a_ia: Effective central intrinsic alignment amplitude,
+            scalar or array aligned with the supplied coordinate.
         k_1h: One halo transition scale in inverse Mpc. If None, use ``4 * cosmo["h"]``.
         k_2h: Two halo damping scale in inverse Mpc. If None, use ``6 * cosmo["h"]``.
 
@@ -432,9 +436,46 @@ def halo_model_windowed_power_spectra(
         ValueError: If any wavenumber, scale factor, or transition scale is not
             positive.
     """
-    k, a = _halo_grid(k, a)
-    validate_finite(a_ia, name="a_ia")
+    k, z = validate_grid(k, resolve_z(z, a=a))
+    a = redshift_to_scale_factor(z[::-1])
+    a_ia = as_finite_float_array(a_ia, name="a_ia")
+    a_ia = np.broadcast_to(a_ia, z.shape)[::-1]
 
+    return _halo_windowed_pk(
+        cosmo,
+        k=k,
+        a=a,
+        ia_pk=ia_pk,
+        a_ia=a_ia,
+        k_1h=k_1h,
+        k_2h=k_2h,
+    )
+
+
+def _halo_windowed_pk(
+    cosmo: Any,
+    *,
+    k: FloatArray,
+    a: FloatArray,
+    ia_pk: dict[str, Any],
+    a_ia: FloatArray,
+    k_1h: float | None,
+    k_2h: float | None,
+) -> dict[str, Any]:
+    """Compute windowed spectra on a validated CCL grid.
+
+    Args:
+        cosmo: CCL cosmology or cosmology calculator.
+        k: Increasing wavenumber grid.
+        a: Increasing scale factor grid.
+        ia_pk: Halo power spectrum components.
+        a_ia: Central alignment amplitudes aligned with a.
+        k_1h: One halo transition scale.
+        k_2h: Two halo damping scale.
+
+    Returns:
+        Windowed intrinsic alignment power spectra.
+    """
     if k_1h is None:
         k_1h = 4.0 * cosmo["h"]
     if k_2h is None:
@@ -443,8 +484,8 @@ def halo_model_windowed_power_spectra(
     validate_positive(k_1h, name="k_1h")
     validate_positive(k_2h, name="k_2h")
 
-    central_response = halo_model_central_response(cosmo, a, a_ia=a_ia)
-    matter_power = power_grid(
+    central_response = halo_central_response(cosmo, a, a_ia=a_ia)
+    matter_power = pk_grid(
         cosmo.nonlin_matter_power(k, a),
         k=k,
         a=a,
@@ -466,12 +507,8 @@ def halo_model_windowed_power_spectra(
         pk=central_response[:, None] * matter_power * two_halo_window,
     )
 
-    ii_1h_values = power_grid(
-        ia_power_spectra["ii_1h_ss"](k, a), k=k, a=a, name="ii_1h_ss"
-    )
-    gi_1h_values = power_grid(
-        ia_power_spectra["gi_1h_s"](k, a), k=k, a=a, name="gi_1h_s"
-    )
+    ii_1h_values = pk_grid(ia_pk["ii_1h_ss"](k, a), k=k, a=a, name="ii_1h_ss")
+    gi_1h_values = pk_grid(ia_pk["gi_1h_s"](k, a), k=k, a=a, name="gi_1h_s")
 
     ii_1h = pk2d_from_array(
         k=k,
@@ -495,12 +532,12 @@ def halo_model_windowed_power_spectra(
     }
 
 
-def _halo_model_power_spectra(
+def _halo_pk(
     cosmo: Any,
     *,
     k: ArrayLike,
     a: ArrayLike,
-    model: str = "halo_model",
+    model: str = "halo",
     k_1h: float | None = None,
     k_2h: float | None = None,
     mass_def: str | ccl.halos.MassDef | None = None,
@@ -555,7 +592,7 @@ def _halo_model_power_spectra(
         raise ValueError(msg)
 
     k, a = _halo_grid(k, a)
-    parameters = _halo_parameters(model, a, **kwargs)
+    parameters = _resolve_halo_params(model, a, **kwargs)
 
     components = _halo_components(
         cosmo,
@@ -576,11 +613,11 @@ def _halo_model_power_spectra(
             "intrinsic_intrinsic": components["ii_total"],
         }
 
-    spectra = halo_model_windowed_power_spectra(
+    spectra = _halo_windowed_pk(
         cosmo,
         k=k,
         a=a,
-        ia_power_spectra=components,
+        ia_pk=components,
         a_ia=parameters["a_ia"],
         k_1h=k_1h,
         k_2h=k_2h,
@@ -592,7 +629,7 @@ def _halo_model_power_spectra(
     }
 
 
-def make_halo_model_power_spectra(
+def make_halo_pk(
     cosmo: Any,
     *,
     k: ArrayLike,
@@ -650,7 +687,7 @@ def make_halo_model_power_spectra(
 
     a = redshift_to_scale_factor(z[::-1])
 
-    spectra = _halo_model_power_spectra(
+    spectra = _halo_pk(
         cosmo,
         k=k,
         a=a,

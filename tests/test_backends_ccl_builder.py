@@ -4,7 +4,7 @@ import numpy as np
 import pyccl as ccl
 import pytest
 
-from plima import ia_amplitude, ia_power_spectra
+from plima import ia_amp, ia_pk
 
 
 @pytest.fixture(scope="module")
@@ -20,21 +20,19 @@ def cosmo() -> ccl.Cosmology:
     "model",
     [
         "tatt",
-        "halo_model",
+        "halo",
     ],
 )
-def test_ia_power_spectra(cosmo: ccl.Cosmology, model: str) -> None:
+def test_ia_pk(cosmo: ccl.Cosmology, model: str) -> None:
     """Tests that spectrum-based models return valid CCL power spectra."""
     z = np.linspace(0, 3, 32)
     k = np.geomspace(1e-4, 1e2, 128)
     a = 1 / (1 + z[::-1])
 
     if model == "tatt":
-        spectra = ia_power_spectra(
-            cosmo, model, k=k, z=z, a1=1.5, a2=0.5, a1delta=0.5
-        )
+        spectra = ia_pk(cosmo, model, k=k, z=z, a1=1.5, a2=0.5, a1delta=0.5)
     else:
-        spectra = ia_power_spectra(cosmo, model, k=k, z=z, a_ia=1.5)
+        spectra = ia_pk(cosmo, model, k=k, z=z, a_ia=1.5)
 
     assert set(spectra) == {
         "matter_intrinsic",
@@ -49,7 +47,7 @@ def test_ia_power_spectra(cosmo: ccl.Cosmology, model: str) -> None:
 def test_unknown_model(cosmo: ccl.Cosmology) -> None:
     """Tests that unknown models raise an error."""
     with pytest.raises(KeyError):
-        ia_power_spectra(
+        ia_pk(
             cosmo,
             "unknown",
             k=np.geomspace(1e-3, 10, 32),
@@ -59,14 +57,23 @@ def test_unknown_model(cosmo: ccl.Cosmology) -> None:
 
 @pytest.mark.parametrize(
     "model",
-    ["la", "la_z", "la_m", "la_lf", "nla", "nla_z", "nla_m", "nla_lf"],
+    [
+        "la",
+        "la_z",
+        "la_m",
+        "la_lumfunc",
+        "nla",
+        "nla_z",
+        "nla_m",
+        "nla_lumfunc",
+    ],
 )
-def test_alignment_power_spectra(
+def test_alignment_pk(
     cosmo: ccl.Cosmology,
     model: str,
 ) -> None:
     """Tests that alignment models return valid power spectra."""
-    spectra = ia_power_spectra(
+    spectra = ia_pk(
         cosmo,
         model,
         k=np.geomspace(1e-4, 1e2, 128),
@@ -91,7 +98,7 @@ def test_matter_power_override(
 ) -> None:
     """Tests that the matter power prescription cannot be overridden."""
     with pytest.raises(TypeError):
-        ia_power_spectra(
+        ia_pk(
             cosmo,
             model,
             k=np.geomspace(1e-3, 10, 32),
@@ -104,13 +111,13 @@ def test_matter_power_override(
 def test_missing_parameters(cosmo: ccl.Cosmology) -> None:
     """Tests that missing required parameters raise an error."""
     with pytest.raises(TypeError):
-        ia_power_spectra(cosmo, "tatt")
+        ia_pk(cosmo, "tatt")
 
 
 def test_unexpected_parameters(cosmo: ccl.Cosmology) -> None:
     """Tests that unexpected parameters raise an error."""
     with pytest.raises(TypeError):
-        ia_power_spectra(
+        ia_pk(
             cosmo,
             "tatt",
             k=np.geomspace(1e-3, 10, 32),
@@ -133,10 +140,10 @@ def test_physical_amplitude_parameters(
     if model.endswith("_z"):
         kwargs["b_ia"] = 0.5
 
-    amplitude = ia_amplitude(model, z=z, **kwargs)
+    amplitude = ia_amp(model, z=z, **kwargs)
 
-    direct = ia_power_spectra(cosmo, model, k=k, z=z, **kwargs)
-    explicit = ia_power_spectra(cosmo, model, k=k, z=z, amplitude=amplitude)
+    direct = ia_pk(cosmo, model, k=k, z=z, **kwargs)
+    explicit = ia_pk(cosmo, model, k=k, z=z, amplitude=amplitude)
 
     for key in direct:
         np.testing.assert_allclose(
@@ -151,8 +158,8 @@ def test_la_nla_matter_power(cosmo: ccl.Cosmology) -> None:
     k = np.geomspace(1e-3, 10, 100)
     a = 0.8
 
-    la = ia_power_spectra(cosmo, "la", k=k, z=z, a_ia=1.5)
-    nla = ia_power_spectra(cosmo, "nla", k=k, z=z, a_ia=1.5)
+    la = ia_pk(cosmo, "la", k=k, z=z, a_ia=1.5)
+    nla = ia_pk(cosmo, "nla", k=k, z=z, a_ia=1.5)
 
     expected = cosmo.get_nonlin_power()(k, a) / cosmo.get_linear_power()(k, a)
 
@@ -169,7 +176,7 @@ def test_conflicting_amplitude_parameters(
 ) -> None:
     """Tests that conflicting amplitude inputs are rejected."""
     with pytest.raises(TypeError, match="not both"):
-        ia_power_spectra(
+        ia_pk(
             cosmo,
             "nla",
             k=np.geomspace(1e-3, 10, 32),
@@ -180,7 +187,7 @@ def test_conflicting_amplitude_parameters(
 
 
 @pytest.mark.parametrize("family", ["la", "nla"])
-@pytest.mark.parametrize("variant", ["m", "lf"])
+@pytest.mark.parametrize("variant", ["m", "lumfunc"])
 def test_extended_alignment_spectra(
     cosmo: ccl.Cosmology,
     family: str,
@@ -194,21 +201,21 @@ def test_extended_alignment_spectra(
     if variant == "m":
         kwargs = {
             "a_ia": 1.5,
-            "red_fraction": np.linspace(0.2, 0.8, z.size),
+            "red_frac": np.linspace(0.2, 0.8, z.size),
             "halo_mass": np.geomspace(1e12, 1e14, z.size),
             "beta": 0.5,
         }
-        amplitude = ia_amplitude(model, **kwargs)
+        amplitude = ia_amp(model, **kwargs)
     else:
         kwargs = {
             "a_ia": 1.5,
             "luminosity_weighted_average": np.linspace(0.5, 1.5, z.size),
         }
-        amplitude = ia_amplitude(model, z=z, **kwargs)
+        amplitude = ia_amp(model, z=z, **kwargs)
 
-    direct = ia_power_spectra(cosmo, model, k=k, z=z, **kwargs)
+    direct = ia_pk(cosmo, model, k=k, z=z, **kwargs)
 
-    explicit = ia_power_spectra(
+    explicit = ia_pk(
         cosmo,
         model,
         k=k,

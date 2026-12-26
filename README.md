@@ -12,14 +12,34 @@ with support for CCL, CAMB and CLASS.
 
 ## Models
 
-| Model | CCL | CAMB | CLASS |
-|---|---|---|---|
-| LA and variants | Yes | Yes | Yes |
-| NLA and variants | Yes | Yes | Yes |
-| TA | Yes | Yes | Yes |
-| TT | Yes | Yes | Yes |
-| TATT | Yes | Yes | Yes |
-| Halo model IA | Yes | Yes | Yes |
+All built-in models support CCL, CAMB and CLASS.
+
+### Linear and nonlinear alignment
+
+| Prescription | LA | NLA |
+|---|---|---|
+| Constant amplitude | `la` | `nla` |
+| Scale factor evolution | `la_z` | `nla_z` |
+| Redshift power law | `la_z_powlaw` | `nla_z_powlaw` |
+| Halo mass dependence | `la_m` | `nla_m` |
+| Redshift evolving halo mass dependence | `la_m_z` | `nla_m_z` |
+| Luminosity power law | `la_lum` | `nla_lum` |
+| Broken luminosity power law | `la_lum_broken` | `nla_lum_broken` |
+| Luminosity function weighted | `la_lumfunc` | `nla_lumfunc` |
+| Galaxy population mixing | `la_pop` | `nla_pop` |
+
+### Higher-order and halo models
+
+| Model | Registry name |
+|---|---|
+| Tidal alignment | `ta` |
+| Tidal torquing | `tt` |
+| Tidal alignment and tidal torquing | `tatt` |
+| Halo model | `halo` |
+
+The TATT family supports configurable matter power prescriptions,
+FAST-PT settings and scale cutoffs. The halo model supports full
+and windowed prescriptions.
 
 Halo model calculations use shared CCL halo integration machinery
 with cosmological inputs from the selected backend. CAMB and CLASS
@@ -36,6 +56,12 @@ You can easily install ``plima`` via ``pip``:
 pip install plima
 ```
 
+
+For optional tomography support with Binny:
+
+```bash
+pip install "plima[tomography]"
+```
 
 For development, clone the repository and install it in editable mode:
 

@@ -6,7 +6,7 @@ import numpy as np
 import pyccl as ccl
 import pytest
 
-from plima import ia_power_spectra
+from plima import ia_pk
 
 pytestmark = pytest.mark.slow
 
@@ -46,7 +46,7 @@ def test_tatt_convergence(
     for resolution in (40, 80, 160):
         start = perf_counter()
 
-        spectra = ia_power_spectra(
+        spectra = ia_pk(
             cosmo,
             model,
             k=k,

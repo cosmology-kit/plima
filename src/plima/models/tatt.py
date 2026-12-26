@@ -13,13 +13,14 @@ from __future__ import annotations
 import numpy as np
 from numpy.typing import ArrayLike
 
-from plima.models.alignment import alignment_response
+from plima.models.alignment import ia_response
 from plima.models.model_registry import (
     get_model,
     get_model_family,
     register_ia_model,
 )
 from plima.utils.constants import C1_RHO_CRITICAL, DEFAULT_PIVOT_REDSHIFT
+from plima.utils.converters import resolve_z
 from plima.utils.types import FloatArray
 from plima.utils.validators import (
     as_finite_float_array,
@@ -29,17 +30,18 @@ from plima.utils.validators import (
 )
 
 __all__ = [
-    "ta_amplitudes",
-    "tt_amplitudes",
-    "tatt_amplitudes",
-    "tatt_normalized_coefficients",
+    "ta_amps",
+    "tt_amps",
+    "tatt_amps",
+    "tatt_coeffs",
 ]
 
 
 @register_ia_model("tatt", family="tatt")
-def tatt_amplitudes(
-    z: ArrayLike,
+def tatt_amps(
+    z: ArrayLike | None = None,
     *,
+    a: ArrayLike | None = None,
     a1: float = 1.0,
     a2: float = 0.0,
     a1delta: float = 0.0,
@@ -52,6 +54,7 @@ def tatt_amplitudes(
 
     Args:
         z: Redshift values.
+        a: Scale factor values supplied instead of z.
         a1: Linear tidal alignment amplitude at the pivot redshift.
         a2: Quadratic tidal torquing amplitude at the pivot redshift.
         a1delta: Source density weighting amplitude at the pivot redshift.
@@ -68,7 +71,7 @@ def tatt_amplitudes(
         ValueError: If any redshift value is less than or equal to ``-1``.
         ValueError: If ``z_pivot`` is less than or equal to ``-1``.
     """
-    z = as_finite_float_array(z, name="z")
+    z = resolve_z(z, a=a)
 
     validate_finite(a1, name="a1")
     validate_finite(a2, name="a2")
@@ -77,7 +80,6 @@ def tatt_amplitudes(
     validate_finite(eta2, name="eta2")
     validate_finite(eta1delta, name="eta1delta")
     validate_finite(z_pivot, name="z_pivot")
-    validate_greater_than(z, threshold=-1.0, name="z")
     validate_greater_than(z_pivot, threshold=-1.0, name="z_pivot")
 
     redshift_ratio = (1.0 + z) / (1.0 + z_pivot)
@@ -93,9 +95,10 @@ def tatt_amplitudes(
 
 
 @register_ia_model("ta", family="tatt")
-def ta_amplitudes(
-    z: ArrayLike,
+def ta_amps(
+    z: ArrayLike | None = None,
     *,
+    a: ArrayLike | None = None,
     a1: float = 1.0,
     a1delta: float = 0.0,
     eta1: float = 0.0,
@@ -106,6 +109,7 @@ def ta_amplitudes(
 
     Args:
         z: Redshift values.
+        a: Scale factor values supplied instead of z.
         a1: Linear tidal alignment amplitude.
         a1delta: Source density weighting amplitude.
         eta1: Redshift evolution index for ``a1``.
@@ -115,8 +119,9 @@ def ta_amplitudes(
     Returns:
         TATT amplitudes restricted to tidal alignment.
     """
-    return tatt_amplitudes(
+    return tatt_amps(
         z,
+        a=a,
         a1=a1,
         a2=0.0,
         a1delta=a1delta,
@@ -127,9 +132,10 @@ def ta_amplitudes(
 
 
 @register_ia_model("tt", family="tatt")
-def tt_amplitudes(
-    z: ArrayLike,
+def tt_amps(
+    z: ArrayLike | None = None,
     *,
+    a: ArrayLike | None = None,
     a2: float = 1.0,
     eta2: float = 0.0,
     z_pivot: float = DEFAULT_PIVOT_REDSHIFT,
@@ -138,6 +144,7 @@ def tt_amplitudes(
 
     Args:
         z: Redshift values.
+        a: Scale factor values supplied instead of z.
         a2: Quadratic tidal torquing amplitude.
         eta2: Redshift evolution index for ``a2``.
         z_pivot: Pivot redshift.
@@ -145,8 +152,9 @@ def tt_amplitudes(
     Returns:
         TATT amplitudes restricted to tidal torquing.
     """
-    return tatt_amplitudes(
+    return tatt_amps(
         z,
+        a=a,
         a1=0.0,
         a2=a2,
         a1delta=0.0,
@@ -155,9 +163,10 @@ def tt_amplitudes(
     )
 
 
-def tatt_normalized_coefficients(
-    z: ArrayLike,
+def tatt_coeffs(
+    z: ArrayLike | None = None,
     *,
+    a: ArrayLike | None = None,
     growth_factor: ArrayLike,
     omega_m: float,
     model: str = "tatt",
@@ -178,6 +187,7 @@ def tatt_normalized_coefficients(
 
     Args:
         z: Redshift values.
+        a: Scale factor values supplied instead of z.
         growth_factor: Linear growth factor evaluated at ``z``.
         omega_m: Matter density parameter for the cosmology.
         model: Registered TATT amplitude model.
@@ -199,7 +209,7 @@ def tatt_normalized_coefficients(
         ValueError: If ``omega_m`` is not positive.
         ValueError: If ``omega_m_fid`` is not positive.
     """
-    z = as_finite_float_array(z, name="z")
+    z = resolve_z(z, a=a)
     growth_factor = as_finite_float_array(
         growth_factor,
         name="growth_factor",
@@ -208,7 +218,6 @@ def tatt_normalized_coefficients(
         msg = "growth_factor must have the same shape as z."
         raise ValueError(msg)
 
-    validate_greater_than(z, threshold=-1.0, name="z")
     validate_positive(growth_factor, name="growth_factor")
     validate_positive(omega_m, name="omega_m")
     validate_positive(omega_m_fid, name="omega_m_fid")
@@ -223,13 +232,13 @@ def tatt_normalized_coefficients(
     a2_z = amplitudes["a2"]
     a1delta_z = amplitudes["a1delta"]
 
-    c1 = alignment_response(
+    c1 = ia_response(
         growth_factor,
         omega_m,
         amplitude=a1_z,
         c1_rho_critical=c1_rho_critical,
     )
-    cdelta = alignment_response(
+    cdelta = ia_response(
         growth_factor,
         omega_m,
         amplitude=a1delta_z,

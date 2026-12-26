@@ -6,7 +6,7 @@ from numpy.typing import ArrayLike
 
 from plima import register_ia_model
 from plima.backends.alignment import (
-    alignment_power_spectra,
+    alignment_pk,
     resolve_alignment_model,
 )
 from plima.models import model_registry
@@ -56,15 +56,13 @@ def test_zero_wavenumber() -> None:
     "amplitude",
     [1.5, -1.5, 0.0, [1.0, 2.0, 3.0]],
 )
-def test_alignment_power_spectra(amplitude: ArrayLike) -> None:
+def test_alignment_pk(amplitude: ArrayLike) -> None:
     """Tests that numerical spectra reproduce the alignment equations."""
     matter = np.arange(1.0, 13.0).reshape(3, 4)
     growth = np.array([1.0, 0.8, 0.6])
     omega_m = 0.3
 
-    spectra = alignment_power_spectra(
-        matter, growth, omega_m, amplitude=amplitude
-    )
+    spectra = alignment_pk(matter, growth, omega_m, amplitude=amplitude)
 
     response = (-np.asarray(amplitude) * C1_RHO_CRITICAL * omega_m / growth)[
         :, None
@@ -104,11 +102,24 @@ def test_invalid_spectrum_inputs(
 ) -> None:
     """Tests that invalid numerical spectrum inputs are rejected."""
     with pytest.raises(ValueError):
-        alignment_power_spectra(matter, growth, 0.3, amplitude=amplitude)
+        alignment_pk(matter, growth, 0.3, amplitude=amplitude)
 
 
 @pytest.mark.parametrize("family", ["la", "nla"])
-@pytest.mark.parametrize("suffix", ["", "_z", "_m", "_lf"])
+@pytest.mark.parametrize(
+    "suffix",
+    [
+        "",
+        "_z",
+        "_m",
+        "_m_z",
+        "_lumfunc",
+        "_z_powlaw",
+        "_lum",
+        "_lum_broken",
+        "_pop",
+    ],
+)
 def test_resolve_alignment_model(family: str, suffix: str) -> None:
     """Tests that alignment models select the correct matter power."""
     z = np.linspace(0.0, 2.0, 5)
@@ -148,3 +159,84 @@ def test_custom_alignment_model(
 
     assert nonlinear == (family == "nla")
     np.testing.assert_array_equal(amplitude, [2.0, 2.0, 2.0])
+
+
+@pytest.mark.parametrize("family", ["la", "nla"])
+def test_resolve_alignment_z_powlaw(family: str) -> None:
+    """Tests that redshift power law models resolve physical inputs."""
+    z = np.linspace(0.0, 2.0, 5)
+
+    nonlinear, amplitude = resolve_alignment_model(
+        family + "_z_powlaw",
+        z,
+        a_ia=1.5,
+        eta=2.0,
+        pivot_redshift=0.5,
+    )
+
+    assert nonlinear == (family == "nla")
+    np.testing.assert_allclose(amplitude, 1.5 * ((1.0 + z) / 1.5) ** 2)
+
+
+@pytest.mark.parametrize("family", ["la", "nla"])
+def test_resolve_alignment_lum(family: str) -> None:
+    """Tests that luminosity models resolve physical inputs."""
+    z = np.array([0.0, 0.62, 1.0])
+    ratio = np.array([0.5, 1.0, 2.0])
+
+    nonlinear, amplitude = resolve_alignment_model(
+        family + "_lum",
+        z,
+        a_ia=1.5,
+        luminosity_ratio=ratio,
+        beta=2.0,
+        eta=1.0,
+    )
+
+    assert nonlinear == (family == "nla")
+
+    np.testing.assert_allclose(amplitude, 1.5 * ratio**2 * (1.0 + z) / 1.62)
+
+
+@pytest.mark.parametrize("family", ["la", "nla"])
+def test_resolve_alignment_lum_broken(family: str) -> None:
+    """Tests that broken luminosity models resolve physical inputs."""
+    z = np.array([0.0, 0.62, 1.0])
+    ratio = np.array([0.5, 1.0, 2.0])
+
+    nonlinear, amplitude = resolve_alignment_model(
+        family + "_lum_broken",
+        z,
+        a_ia=1.5,
+        luminosity_ratio=ratio,
+        beta_low=0.0,
+        beta_high=2.0,
+        eta=1.0,
+    )
+
+    expected = 1.5 * np.array([1.0, 1.0, 4.0]) * (1.0 + z) / 1.62
+
+    assert nonlinear == (family == "nla")
+    np.testing.assert_allclose(amplitude, expected)
+
+
+@pytest.mark.parametrize("family", ["la", "nla"])
+def test_resolve_alignment_mass_z(family: str) -> None:
+    """Tests that evolving mass models resolve physical inputs."""
+    z = np.array([0.0, 0.5, 1.0])
+    ratio = np.array([0.5, 1.0, 2.0])
+
+    nonlinear, amplitude = resolve_alignment_model(
+        family + "_m_z",
+        z,
+        halo_mass=10**13.5 * ratio,
+        alpha0=1.5,
+        alpha1=0.8,
+        beta0=0.7,
+        beta1=-0.2,
+    )
+
+    expected = (1.5 + 0.8 * z) * ratio ** (0.7 - 0.2 * z)
+
+    assert nonlinear == (family == "nla")
+    np.testing.assert_allclose(amplitude, expected)

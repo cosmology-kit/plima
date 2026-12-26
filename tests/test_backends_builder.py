@@ -4,7 +4,7 @@ import numpy as np
 import pyccl as ccl
 import pytest
 
-from plima import ia_power_spectra
+from plima import ia_pk
 from plima.utils.constants import C1_RHO_CRITICAL
 
 
@@ -12,7 +12,7 @@ from plima.utils.constants import C1_RHO_CRITICAL
 def test_unsupported_backend(backend: str) -> None:
     """Tests that unsupported cosmological backends are rejected."""
     with pytest.raises(ValueError, match="Unsupported backend"):
-        ia_power_spectra(
+        ia_pk(
             None,
             "nla",
             backend=backend,
@@ -23,12 +23,12 @@ def test_unsupported_backend(backend: str) -> None:
 
 
 @pytest.mark.parametrize("backend", ["camb", "class"])
-def test_halo_model_insufficient_grid(backend: str) -> None:
+def test_halo_insufficient_grid(backend: str) -> None:
     """Tests that the halo model rejects insufficient grid sizes."""
     with pytest.raises(ValueError, match="requires at least four"):
-        ia_power_spectra(
+        ia_pk(
             None,
-            "halo_model",
+            "halo",
             backend=backend,
             k=[0.01, 0.1],
             z=[0.0, 1.0],
@@ -47,7 +47,7 @@ def test_ccl_minimum_grid_size(size: int, axis: str) -> None:
     grids[axis] = grids[axis][:size]
 
     with pytest.raises(ValueError, match="at least four points"):
-        ia_power_spectra(
+        ia_pk(
             None,
             "nla",
             amplitude=1.0,
@@ -69,7 +69,7 @@ def test_ccl_amplitude_ordering(model: str) -> None:
 
     amplitude = np.linspace(-1.0, 2.0, z.size)
 
-    spectra = ia_power_spectra(
+    spectra = ia_pk(
         cosmo,
         model,
         k=k,
@@ -106,3 +106,28 @@ def test_ccl_amplitude_ordering(model: str) -> None:
         rtol=1e-10,
         atol=1e-12,
     )
+
+
+@pytest.mark.parametrize(
+    "coords",
+    [
+        {},
+        {"z": [0.0, 0.5, 1.0, 2.0], "a": [1.0, 0.7, 0.5, 0.3]},
+        {"z": [2.0, 1.0, 0.5, 0.0]},
+        {"a": [0.3, 0.5, 0.7, 1.0]},
+        {"a": [1.0, 0.7, 0.5, 0.0]},
+        {"z": [-0.5, 0.0, 0.5, 1.0]},
+    ],
+)
+def test_ia_pk_invalid_coordinates(
+    coords: dict[str, list[float]],
+) -> None:
+    """Tests that invalid public spectrum coordinates are rejected."""
+    with pytest.raises(ValueError):
+        ia_pk(
+            None,
+            "nla",
+            k=np.geomspace(1e-3, 1.0, 8),
+            a_ia=1.5,
+            **coords,
+        )

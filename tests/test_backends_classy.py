@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 from classy import Class
 
-from plima import ia_power_spectra
+from plima import ia_pk
 from plima.backends.classy import matter_inputs
 from plima.utils.constants import C1_RHO_CRITICAL
 
@@ -47,7 +47,7 @@ def test_alignment_spectra(cosmo: Class, model: str, sign: float) -> None:
     z = np.linspace(0.0, 2.0, 8)
     amplitude = sign * np.linspace(1.0, 2.0, z.size)
 
-    spectra = ia_power_spectra(
+    spectra = ia_pk(
         cosmo,
         model,
         backend="class",
@@ -114,7 +114,7 @@ def test_singleton_grids(cosmo: Class, nk: int, nz: int, model: str) -> None:
     k = np.geomspace(0.01, 1.0, nk)
     z = np.linspace(0.5, 2.0, nz)
 
-    spectra = ia_power_spectra(
+    spectra = ia_pk(
         cosmo,
         model,
         backend="class",
