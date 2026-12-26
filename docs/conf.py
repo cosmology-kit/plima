@@ -99,6 +99,7 @@ extensions = [
     "sphinx.ext.githubpages",
     "sphinx.ext.mathjax",
     "sphinx_design",
+    "sphinxcontrib.bibtex",
     "sphinx_multiversion",
     "sphinx_copybutton",
     "matplotlib.sphinxext.plot_directive",
@@ -204,9 +205,9 @@ html_theme_options = {
     "source_repository": "https://github.com/cosmology-kit/plima/",
     "source_branch": "main",
     "source_directory": "docs/",
-    "light_logo": "plima_logo.svg",
-    "dark_logo": "plima_logo.svg",
-    "sidebar_hide_name": True,
+    "light_logo": "plima_icon.svg",
+    "dark_logo": "plima_icon.svg",
+    "sidebar_hide_name": False,
     "footer_icons": [
         {
             "name": "GitHub",
@@ -255,3 +256,29 @@ html_css_files = [
     "plima-palette.css",
     "plima.css",
 ]
+
+# Scientific references
+bibtex_bibfiles = ["references.bib"]
+bibtex_reference_style = "author_year"
+bibtex_default_style = "plima"
+
+from pybtex.plugin import register_plugin
+from pybtex.style.formatting.plain import Style
+from pybtex.style.template import tag
+
+
+class BibliographyStyle(Style):
+    """Bibliography with emphasized paper titles."""
+
+    def format_title(self, e, which_field, as_sentence=True):
+        """Format paper titles in bold."""
+        return tag("strong")[
+            super().format_title(e, which_field, as_sentence)
+        ]
+
+
+register_plugin(
+    "pybtex.style.formatting",
+    "plima",
+    BibliographyStyle,
+)

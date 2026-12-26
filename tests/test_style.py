@@ -4,9 +4,15 @@ from collections.abc import Sequence
 
 import cmasher as cmr
 import matplotlib as mpl
+import matplotlib.pyplot as plt
 import numpy as np
 import pytest
 from matplotlib.colors import to_hex, to_rgb, to_rgba
+from matplotlib.ticker import (
+    LogFormatterMathtext,
+    LogLocator,
+    SymmetricalLogLocator,
+)
 
 from plima import style
 
@@ -169,3 +175,56 @@ def test_color_cycle() -> None:
     assert style.rcparams["axes.prop_cycle"].by_key()["color"] == (
         style.palette
     )
+
+
+def test_loglog() -> None:
+    """Tests that logarithmic axes use powers-of-ten ticks."""
+    fig, ax = plt.subplots()
+
+    try:
+        style.loglog(ax)
+
+        assert ax.get_xscale() == "log"
+        assert ax.get_yscale() == "log"
+
+        for axis in (ax.xaxis, ax.yaxis):
+            assert isinstance(axis.get_major_locator(), LogLocator)
+            assert isinstance(axis.get_major_formatter(), LogFormatterMathtext)
+    finally:
+        plt.close(fig)
+
+
+@pytest.mark.parametrize("linthresh", [1e-3, 1e-5, 1e-8])
+def test_symlog(linthresh: float) -> None:
+    """Tests that signed logarithmic axes preserve the linear region."""
+    fig, ax = plt.subplots()
+
+    try:
+        style.symlog(ax, linthresh=linthresh)
+
+        assert ax.get_xscale() == "log"
+        assert ax.get_yscale() == "symlog"
+        assert ax.yaxis.get_transform().linthresh == linthresh
+
+        assert isinstance(ax.xaxis.get_major_locator(), LogLocator)
+        assert isinstance(ax.yaxis.get_major_locator(), SymmetricalLogLocator)
+        assert isinstance(ax.yaxis.get_major_formatter(), LogFormatterMathtext)
+    finally:
+        plt.close(fig)
+
+
+def test_symlog_signed_ticks() -> None:
+    """Tests that signed logarithmic ticks include both signs and zero."""
+    fig, ax = plt.subplots()
+
+    try:
+        style.symlog(ax, linthresh=1e-5)
+        ax.set_ylim(-1.0, 1.0)
+
+        ticks = ax.get_yticks()
+
+        assert np.any(ticks < 0)
+        assert np.any(ticks > 0)
+        assert 0 in ticks
+    finally:
+        plt.close(fig)

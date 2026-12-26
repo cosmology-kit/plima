@@ -255,3 +255,17 @@ figure img {
   max-width: 100%;
   height: auto;
 }
+
+/* Scientific bibliography */
+#references .citation > .label {
+    display: none;
+}
+
+#references .citation {
+    display: block;
+    margin-bottom: 1rem;
+}
+
+#references .citation p em {
+    font-style: normal;
+}

@@ -7,6 +7,8 @@ from collections.abc import Sequence
 import cmasher as cmr
 import matplotlib as mpl
 import numpy as np
+from matplotlib.axes import Axes
+from matplotlib.axis import Axis
 from matplotlib.colors import (
     BoundaryNorm,
     ListedColormap,
@@ -14,16 +16,23 @@ from matplotlib.colors import (
     to_rgb,
     to_rgba,
 )
+from matplotlib.ticker import (
+    LogFormatterMathtext,
+    LogLocator,
+    SymmetricalLogLocator,
+)
 
 __all__ = [
     "apply",
     "cmap",
     "cmap_discrete",
     "get_colors",
+    "loglog",
     "norm",
     "palette",
     "pastelize",
     "rcparams",
+    "symlog",
 ]
 
 CMAP = "cmr.lavender"
@@ -33,7 +42,7 @@ N_COLORS = 5
 
 DPI = 300
 FONT_SIZE = 14
-LINEWIDTH = 1.5
+LINEWIDTH = 2
 
 _BASE_CMAP = cmr.lavender
 
@@ -120,9 +129,9 @@ rcparams = {
     "figure.dpi": DPI,
     "savefig.dpi": DPI,
     "savefig.bbox": "tight",
-    "font.family": "serif",
+    "font.family": "sans-serif",
     "font.size": FONT_SIZE,
-    "mathtext.fontset": "stix",
+    "mathtext.fontset": "dejavusans",
     "text.usetex": False,
     "axes.titlesize": FONT_SIZE,
     "axes.labelsize": FONT_SIZE - 1,
@@ -137,11 +146,62 @@ rcparams = {
     "ytick.right": True,
     "xtick.minor.visible": True,
     "ytick.minor.visible": True,
-    "legend.frameon": False,
+    "legend.frameon": True,
     "axes.grid": False,
+    "axes.formatter.use_mathtext": True,
+    "axes.formatter.limits": (-3, 3),
+    "axes.formatter.useoffset": False,
+    "axes.unicode_minus": True,
 }
 
 
 def apply() -> None:
     """Apply the default PLIMA Matplotlib plotting style."""
     mpl.rcParams.update(rcparams)
+
+
+def _log_ticks(axis: Axis, numticks: int) -> None:
+    """Configure powers-of-ten ticks on a logarithmic axis."""
+    axis.set_major_locator(LogLocator(base=10, numticks=numticks))
+    axis.set_major_formatter(LogFormatterMathtext(base=10, labelOnlyBase=True))
+
+
+def loglog(ax: Axes, *, numticks: int = 8) -> None:
+    """Apply logarithmic scales with powers-of-ten tick labels.
+
+    Args:
+        ax: Matplotlib axes.
+        numticks: Maximum number of major ticks requested per axis.
+    """
+    ax.set_xscale("log")
+    ax.set_yscale("log")
+
+    _log_ticks(ax.xaxis, numticks)
+    _log_ticks(ax.yaxis, numticks)
+
+
+def symlog(
+    ax: Axes,
+    *,
+    linthresh: float,
+    numticks: int = 9,
+) -> None:
+    """Apply a logarithmic x-axis and symmetric logarithmic y-axis.
+
+    Args:
+        ax: Matplotlib axes.
+        linthresh: Half-width of the linear region around zero.
+        numticks: Target maximum number of major ticks per axis.
+    """
+    ax.set_xscale("log")
+    ax.set_yscale("symlog", linthresh=linthresh)
+
+    _log_ticks(ax.xaxis, numticks)
+
+    locator = SymmetricalLogLocator(base=10, linthresh=linthresh)
+    locator.set_params(numticks=numticks)
+
+    ax.yaxis.set_major_locator(locator)
+    ax.yaxis.set_major_formatter(
+        LogFormatterMathtext(base=10, labelOnlyBase=True)
+    )

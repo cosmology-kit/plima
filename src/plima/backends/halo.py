@@ -411,8 +411,8 @@ def halo_windowed_pk(
 ) -> dict[str, Any]:
     """Return windowed CCL halo model IA spectra.
 
-    The prescription combines damped nonlinear alignment spectra with
-    windowed one halo satellite contributions, following the approach
+    The prescription combines damped NLA spectra with windowed
+    one halo satellite contributions, following the approach
     of Fortuna et al. (2021, arXiv:2003.02700).
 
     Args:

@@ -50,6 +50,7 @@ tomography = [
 docs = [
   "sphinx<9",
   "sphinx-design",
+  "sphinxcontrib-bibtex",
   "sphinx-copybutton",
   "furo",
   "sphinx-multiversion",
