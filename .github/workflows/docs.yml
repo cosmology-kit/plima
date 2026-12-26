@@ -28,7 +28,7 @@ jobs:
           python-version: "3.12"
 
       - name: Install docs dependencies
-        run: uv sync --extra docs --extra plot --extra dev
+        run: uv sync --extra docs --extra dev
 
       - name: Build release docs
         run: uv run tox -e docs-releases
