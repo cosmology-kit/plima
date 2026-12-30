@@ -1,23 +1,38 @@
 Alignment amplitudes
 ====================
 
-PLIMA provides several parameterizations of the intrinsic alignment
-amplitude, which can be evaluated independently of the power spectrum
-calculation. These examples illustrate how the amplitude responds to
-redshift, galaxy luminosity and halo mass.
+Examples of intrinsic alignment amplitude dependence on redshift,
+galaxy luminosity and halo mass. All parameter values are illustrative.
+See :doc:`../theory/alignment` for the model definitions.
 
-The parameter values are illustrative rather than observational best
-fits. See :doc:`../theory/alignment` for the model definitions.
+
+Available amplitude models
+--------------------------
+
+The registered LA and NLA amplitude prescriptions can be
+listed using the model registry.
+
+.. code-block:: python
+
+   from plima import list_models
+
+   models = [
+       name for name in list_models()
+       if name.startswith(("la", "nla"))
+   ]
+
+   print(models)
 
 
 Redshift evolution
 ------------------
 
-The simplest alignment model assumes a constant amplitude at all
-redshifts. More flexible models allow the amplitude to evolve linearly
-with the cosmological scale factor or as a power law in redshift.
-The following example compares these three parameterizations using
-the same reference amplitude.
+This example compares three prescriptions for redshift evolution
+using the same reference amplitude. The constant model provides
+a baseline, while the linear scale factor and redshift power-law
+models illustrate decreasing and increasing amplitudes, respectively.
+The differences become more pronounced away from the reference
+redshift.
 
 .. plot::
    :include-source: True
@@ -49,7 +64,7 @@ the same reference amplitude.
        label="Redshift power law",
    )
 
-   ax.set(xlabel="Redshift", ylabel="IA amplitude")
+   ax.set(xlabel=r"Redshift $z$", ylabel=r"IA amplitude $A_{\mathrm{IA}}$")
    ax.legend()
    plt.tight_layout()
    plt.show()
@@ -58,13 +73,12 @@ the same reference amplitude.
 Redshift power-law evolution
 ----------------------------
 
-The redshift power-law index controls whether intrinsic alignments
-become stronger or weaker towards higher redshift. Positive values
-produce increasing amplitudes, negative values produce decreasing
-amplitudes, and zero corresponds to no redshift evolution.
-
-All curves intersect at the reference redshift, where the amplitude
-is fixed to unity.
+The redshift power-law index :math:`\eta` is varied between
+-2 and 2, keeping the reference amplitude fixed to unity.
+Positive indices produce increasing amplitudes towards higher
+redshift, while negative indices produce decreasing amplitudes.
+All curves intersect at the pivot redshift :math:`z_{\mathrm{ref}}=0.62`,
+indicated by the dotted line.
 
 .. plot::
    :include-source: True
@@ -81,23 +95,26 @@ is fixed to unity.
 
    fig, ax = plt.subplots(figsize=(7, 4))
 
-   for eta in [-2, -1, 0, 1, 2]:
+   values = [-2, -1, 0, 1, 2]
+   colors = style.cmap(np.linspace(0.25, 0.95, len(values)))
+
+   for eta, color in zip(values, colors):
        amplitude = ia_z_powlaw_amp(
            z=z,
            a_ia=1.0,
            eta=eta,
            pivot_redshift=pivot_redshift,
        )
-       ax.plot(z, amplitude, label=fr"$\eta={eta}$")
+       ax.plot(z, amplitude, color=color, label=fr"$\eta={eta}$")
 
    ax.axvline(
        pivot_redshift,
        color="0.5",
        linestyle=":",
-       label=r"Reference $z=0.62$",
+       label=r"$z_{\mathrm{ref}}=0.62$",
    )
 
-   ax.set(xlabel="Redshift", ylabel="IA amplitude")
+   ax.set(xlabel=r"Redshift $z$", ylabel=r"IA amplitude $A_{\mathrm{IA}}$")
    ax.legend(ncol=2)
    plt.tight_layout()
    plt.show()
@@ -106,14 +123,13 @@ is fixed to unity.
 Linear evolution in scale factor
 --------------------------------
 
-An alternative parameterization describes the amplitude as a linear
-function of the cosmological scale factor, rather than a power law
-in redshift. The parameter controlling this evolution is a slope,
-not a power-law index.
-
-Since the scale factor decreases towards higher redshift, positive
-slopes produce decreasing amplitudes when plotted against redshift,
-while negative slopes produce increasing amplitudes.
+The scale factor slope :math:`b_{\mathrm{IA}}` is varied between
+-1 and 1 at fixed reference amplitude. Since the scale factor
+decreases with increasing redshift, positive slopes produce
+decreasing amplitudes and negative slopes produce increasing
+amplitudes. The horizontal curve corresponds to no evolution.
+Unlike the power-law prescription, the curves flatten towards
+higher redshift.
 
 .. plot::
    :include-source: True
@@ -129,15 +145,18 @@ while negative slopes produce increasing amplitudes.
 
    fig, ax = plt.subplots(figsize=(7, 4))
 
-   for b_ia in [-1, -0.5, 0, 0.5, 1]:
+   values = [-1, -0.5, 0, 0.5, 1]
+   colors = style.cmap(np.linspace(0.25, 0.95, len(values)))
+
+   for b_ia, color in zip(values, colors):
        amplitude = ia_z_amp(
            z=z,
            a_ia=1.0,
            b_ia=b_ia,
        )
-       ax.plot(z, amplitude, label=fr"$b_{{\rm IA}}={b_ia}$")
+       ax.plot(z, amplitude, color=color, label=fr"$b_{{\mathrm{{IA}}}}={b_ia}$")
 
-   ax.set(xlabel="Redshift", ylabel="IA amplitude")
+   ax.set(xlabel=r"Redshift $z$", ylabel=r"IA amplitude $A_{\mathrm{IA}}$")
    ax.legend()
    plt.tight_layout()
    plt.show()
@@ -146,13 +165,13 @@ while negative slopes produce increasing amplitudes.
 Luminosity dependence
 ---------------------
 
-The alignment amplitude may depend on galaxy luminosity.
-A positive luminosity power-law index assigns stronger alignments
-to brighter galaxies and weaker alignments to fainter galaxies.
-
-Here, LFKit converts absolute magnitudes into luminosity ratios
-relative to a reference magnitude of -21. The redshift is held fixed
-at 0.62, and all curves have unit amplitude at the reference luminosity.
+The alignment amplitude is evaluated as a function of relative
+luminosity for different power-law indices :math:`\beta` at
+fixed redshift :math:`z=0.62`. Increasing the index strengthens
+the alignments of brighter galaxies and suppresses those of
+fainter galaxies relative to the reference luminosity.
+All curves intersect at :math:`L/L_{\mathrm{ref}}=1`, while
+:math:`\beta=0` removes the luminosity dependence.
 
 .. plot::
    :include-source: True
@@ -171,24 +190,27 @@ at 0.62, and all curves have unit amplitude at the reference luminosity.
 
    fig, ax = plt.subplots(figsize=(7, 4))
 
-   for beta in [0.0, 0.5, 1.0, 1.5]:
+   values = [0.0, 0.5, 1.0, 1.5]
+   colors = style.cmap(np.linspace(0.25, 0.95, len(values)))
+
+   for beta, color in zip(values, colors):
        amplitude = ia_lum_amp(
            z=0.62,
            a_ia=1.0,
            luminosity_ratio=luminosity,
            beta=beta,
        )
-       ax.plot(luminosity, amplitude, label=fr"$\beta={beta}$")
+       ax.plot(luminosity, amplitude, color=color, label=fr"$\beta={beta}$")
 
    ax.axvline(
        1.0,
        color="0.5",
        linestyle=":",
-       label="Reference luminosity",
+       label=r"$L/L_{\mathrm{ref}}=1$",
    )
 
    style.loglog(ax)
-   ax.set(xlabel=r"$L/L_0$", ylabel="IA amplitude")
+   ax.set(xlabel=r"Relative luminosity $L/L_{\mathrm{ref}}$", ylabel=r"IA amplitude $A_{\mathrm{IA}}$")
    ax.legend()
    plt.tight_layout()
    plt.show()
@@ -197,14 +219,13 @@ at 0.62, and all curves have unit amplitude at the reference luminosity.
 Absolute magnitude dependence
 -----------------------------
 
-The same luminosity-dependent model can be expressed in terms of
-absolute magnitude, which is often more convenient when working with
-galaxy catalogues and luminosity functions.
-
-More negative magnitudes correspond to brighter galaxies.
-The horizontal axis is reversed so that luminosity increases from
-left to right. The dotted line marks the reference magnitude at
-which all curves have unit amplitude.
+The luminosity-dependent amplitude is shown here as a function
+of absolute magnitude, using a reference magnitude of
+:math:`M_{\mathrm{ref}}=-21`. The horizontal axis is reversed so that
+galaxies become brighter from left to right. The logarithmic
+vertical axis highlights the differences in alignment amplitude
+across the magnitude range. Steeper curves correspond to a
+stronger luminosity dependence.
 
 .. plot::
    :include-source: True
@@ -223,25 +244,28 @@ which all curves have unit amplitude.
 
    fig, ax = plt.subplots(figsize=(7, 4))
 
-   for beta in [0.0, 0.5, 1.0, 1.5]:
+   values = [0.0, 0.5, 1.0, 1.5]
+   colors = style.cmap(np.linspace(0.25, 0.95, len(values)))
+
+   for beta, color in zip(values, colors):
        amplitude = ia_lum_amp(
            z=0.62,
            a_ia=1.0,
            luminosity_ratio=luminosity,
            beta=beta,
        )
-       ax.plot(magnitude, amplitude, label=fr"$\beta={beta}$")
+       ax.plot(magnitude, amplitude, color=color, label=fr"$\beta={beta}$")
 
    ax.axvline(
        pivot_magnitude,
        color="0.5",
        linestyle=":",
-       label=r"Reference $M=-21$",
+       label=r"$M_{\mathrm{ref}}=-21$",
    )
 
    ax.set(
-       xlabel="Absolute magnitude",
-       ylabel="IA amplitude",
+       xlabel=r"Absolute magnitude $M$",
+       ylabel=r"IA amplitude $A_{\mathrm{IA}}$",
        yscale="log",
    )
    ax.invert_xaxis()
@@ -253,15 +277,13 @@ which all curves have unit amplitude.
 Broken luminosity power law
 ---------------------------
 
-A single power law assumes that faint and bright galaxies follow
-the same luminosity scaling. A broken power law allows these two
-populations to have different slopes while keeping the amplitude
-continuous at the transition.
-
-In this example, the bright-end power-law index is fixed to 1.5,
-while the faint-end index is varied. The curves therefore differ
-below the reference luminosity but follow the same relation above it.
-The dotted line marks the transition between the two regimes.
+The faint-end slope :math:`\beta_{\mathrm{low}}` is varied
+while the bright-end slope is fixed to
+:math:`\beta_{\mathrm{high}}=1.5`. The curves differ below
+the transition luminosity but overlap above it.
+The dotted line marks the transition at :math:`L/L_{\mathrm{ref}}=1`,
+while the dashed curve shows a single power law with
+:math:`\beta=1` for comparison.
 
 .. plot::
    :include-source: True
@@ -289,10 +311,14 @@ The dotted line marks the transition between the two regimes.
            beta=1.0,
        ),
        linestyle="--",
+       color="0.4",
        label="Single power law",
    )
 
-   for beta_low in [0.0, 0.3, 0.6]:
+   values = [0.0, 0.3, 0.6]
+   colors = style.cmap(np.linspace(0.25, 0.95, len(values)))
+
+   for beta_low, color in zip(values, colors):
        amplitude = ia_lum_broken_amp(
            z=0.62,
            a_ia=1.0,
@@ -304,18 +330,19 @@ The dotted line marks the transition between the two regimes.
        ax.plot(
            luminosity,
            amplitude,
-           label=fr"$\beta_{{\rm low}}={beta_low}$",
+           color=color,
+           label=fr"$\beta_{{\mathrm{{low}}}}={beta_low}$",
        )
 
    ax.axvline(
        1.0,
        color="0.5",
        linestyle=":",
-       label="Transition luminosity",
+       label=r"$L_{\mathrm{break}}/L_{\mathrm{ref}}=1$",
    )
 
    style.loglog(ax)
-   ax.set(xlabel=r"$L/L_0$", ylabel="IA amplitude")
+   ax.set(xlabel=r"Relative luminosity $L/L_{\mathrm{ref}}$", ylabel=r"IA amplitude $A_{\mathrm{IA}}$")
    ax.legend()
    plt.tight_layout()
    plt.show()
@@ -324,19 +351,14 @@ The dotted line marks the transition between the two regimes.
 Joint luminosity and redshift dependence
 ----------------------------------------
 
-Galaxy luminosity and redshift evolution can be combined in a
-single amplitude model. Here, both dependencies are positive,
-so brighter galaxies at higher redshifts have larger alignment
-amplitudes.
-
-The colour map shows the amplitude across the two-dimensional
-magnitude-redshift plane. White contours connect combinations
-of magnitude and redshift that produce the same amplitude.
-Following a contour illustrates how a change in luminosity can
-compensate for a change in redshift.
-
-The reference point marks the magnitude of -21 and redshift of
-0.62, where the amplitude is unity.
+The alignment amplitude is evaluated across the magnitude-redshift
+plane using :math:`\beta=1.2` and :math:`\eta=1`.
+For these parameter values, brighter galaxies at higher redshifts
+have larger amplitudes. White contours connect combinations of
+magnitude and redshift that produce the same amplitude, illustrating
+how changes in one quantity can compensate for changes in the other.
+The white marker identifies the reference point
+:math:`(z_{\mathrm{ref}},M_{\mathrm{ref}})=(0.62,-21)`.
 
 .. plot::
    :include-source: True
@@ -398,17 +420,17 @@ The reference point marks the magnitude of -21 and redshift of
        edgecolor="0.3",
        s=45,
        zorder=5,
-       label="Reference point",
+       label=r"$(z_{\mathrm{ref}},M_{\mathrm{ref}})$",
    )
 
-   fig.colorbar(image, ax=ax, label="IA amplitude")
+   fig.colorbar(image, ax=ax, label=r"IA amplitude $A_{\mathrm{IA}}$")
 
    ax.set(
-       xlabel="Redshift",
-       ylabel="Absolute magnitude",
+       xlabel=r"Redshift $z$",
+       ylabel=r"Absolute magnitude $M$",
    )
    ax.invert_yaxis()
-   ax.legend(loc="upper right")
+   ax.legend(loc="upper left")
    plt.tight_layout()
    plt.show()
 
@@ -416,13 +438,13 @@ The reference point marks the magnitude of -21 and redshift of
 Halo mass dependence
 --------------------
 
-The alignment amplitude can also be parameterized in terms of
-the mass of the host dark matter halo. Positive mass power-law
-indices produce stronger alignments in more massive haloes,
-while a zero index removes the mass dependence.
-
-All curves are normalized to unit amplitude at the reference
-halo mass, indicated by the dotted vertical line.
+The alignment amplitude is evaluated across a range of host halo
+masses for different mass power-law indices :math:`\beta`.
+Larger indices enhance the contrast between low-mass and high-mass
+haloes, while :math:`\beta=0` removes the mass dependence.
+All curves intersect at the reference halo mass
+:math:`M_{\mathrm{h,ref}}=10^{13.5}\,M_\odot`,
+indicated by the dotted line.
 
 .. plot::
    :include-source: True
@@ -439,26 +461,29 @@ halo mass, indicated by the dotted vertical line.
 
    fig, ax = plt.subplots(figsize=(7, 4))
 
-   for beta in [0.0, 0.3, 0.6, 1.0]:
+   values = [0.0, 0.3, 0.6, 1.0]
+   colors = style.cmap(np.linspace(0.25, 0.95, len(values)))
+
+   for beta, color in zip(values, colors):
        amplitude = ia_mass_amp(
            a_ia=1.0,
            halo_mass=mass,
            beta=beta,
            pivot_halo_mass=pivot_mass,
        )
-       ax.plot(mass, amplitude, label=fr"$\beta={beta}$")
+       ax.plot(mass, amplitude, color=color, label=fr"$\beta={beta}$")
 
    ax.axvline(
        pivot_mass,
        color="0.5",
        linestyle=":",
-       label="Reference mass",
+       label=r"$M_{\mathrm{h,ref}}=10^{13.5}\,M_\odot$",
    )
 
    style.loglog(ax)
    ax.set(
-       xlabel=r"Halo mass $[M_\odot]$",
-       ylabel="IA amplitude",
+       xlabel=r"Halo mass $M_{\mathrm{h}}\,[M_\odot]$",
+       ylabel=r"IA amplitude $A_{\mathrm{IA}}$",
    )
    ax.legend()
    plt.tight_layout()
@@ -468,18 +493,13 @@ halo mass, indicated by the dotted vertical line.
 Redshift-dependent halo mass scaling
 ------------------------------------
 
-A more flexible mass-dependent model allows both the amplitude
-normalization and the mass power-law index to evolve with redshift.
-Consequently, the strength of the redshift evolution can differ
-between low-mass and high-mass haloes.
-
-The colour map shows the resulting amplitude across the halo
-mass-redshift plane. White contours connect combinations of mass
-and redshift with equal alignment amplitude.
-
-The dotted horizontal line marks the reference halo mass.
-Along this line, the mass-dependent factor is unity, so changes
-in amplitude arise solely from the evolving normalization.
+The alignment amplitude is evaluated jointly as a function of
+halo mass and redshift, allowing both the normalization and
+the mass power-law index to evolve. The colour map illustrates
+how the redshift evolution differs across the halo mass range,
+while white contours connect points of equal amplitude.
+Along the dotted reference mass line, changes in amplitude
+arise solely from the evolving normalization.
 
 .. plot::
    :include-source: True
@@ -533,16 +553,16 @@ in amplitude arise solely from the evolving normalization.
    ax.axhline(
        pivot_mass,
        color="white",
-       linestyle=":",
+       linestyle="--",
        linewidth=1.5,
-       label="Reference mass",
+       label=r"$M_{\mathrm{h,ref}}=10^{13.5}\,M_\odot$",
    )
 
-   fig.colorbar(image, ax=ax, label="IA amplitude")
+   fig.colorbar(image, ax=ax, label=r"IA amplitude $A_{\mathrm{IA}}$")
 
    ax.set(
-       xlabel="Redshift",
-       ylabel=r"Halo mass $[M_\odot]$",
+       xlabel=r"Redshift $z$",
+       ylabel=r"Halo mass $M_{\mathrm{h}}\,[M_\odot]$",
        yscale="log",
    )
    ax.legend(loc="upper left")

@@ -1,178 +1,326 @@
 LA and NLA
 ==========
 
-Physical motivation
--------------------
+Linear and nonlinear alignment
+------------------------------
 
-The linear alignment (LA) model assumes that galaxy shapes respond
-linearly to the gravitational tidal field
-:cite:p:`catelan2001,hirata2004`. It is motivated by the tendency
-of pressure-supported galaxies to align with their surrounding
-large-scale gravitational environment.
+The linear alignment (LA) model describes galaxy shapes as a
+linear response to the gravitational tidal field
+:cite:p:`catelan2001,hirata2004`. The nonlinear linear alignment
+(NLA) model extends this prescription by replacing the linear
+matter power spectrum with the nonlinear matter power spectrum
+:cite:p:`bridle2007`.
 
-The nonlinear linear alignment (NLA) model extends this prescription
-by replacing the linear matter power spectrum with the nonlinear
-matter power spectrum :cite:p:`bridle2007`.
-
-NLA retains the linear tidal response of LA. It does not introduce
-explicit quadratic tidal operators or a physical description of
-galaxy alignments inside individual halos.
-
-Power spectra
--------------
-
-Both models use the normalized alignment response
+Both models use the same alignment response
 
 .. math::
 
-   F(z)=-A(z)
+   F(z) = -A(z)
    \frac{C_1\rho_{\mathrm{crit},0}\Omega_{\mathrm{m}}}{D(z)},
 
-where :math:`A(z)` is the effective alignment amplitude and
-:math:`D(z)` is the normalized linear growth factor.
+where :math:`z` is redshift, :math:`A(z)` is the effective
+alignment amplitude, :math:`C_1` is the conventional alignment
+normalization, :math:`\rho_{\mathrm{crit},0}` is the present-day
+critical density, :math:`\Omega_{\mathrm{m}}` is the present-day
+matter density fraction, and :math:`D(z)` is the linear growth
+factor normalized to unity at :math:`z=0`.
 
-The corresponding power spectra are
+The matter-intrinsic and intrinsic-intrinsic power spectra are
 
 .. math::
 
-   P_{\delta I}(k,z)&=F(z)P_{\delta\delta}(k,z),\\
-   P_{II}(k,z)&=F^2(z)P_{\delta\delta}(k,z).
+   P_{\delta I}(k,z) &= F(z)P_{\delta\delta}(k,z),\\
+   P_{II}(k,z) &= F^2(z)P_{\delta\delta}(k,z).
 
-LA uses linear matter power, while NLA uses nonlinear matter power.
-Positive alignment amplitudes produce a negative matter-intrinsic
-cross-spectrum under this convention.
+Here, :math:`k` is the comoving wavenumber,
+:math:`P_{\delta\delta}` is the matter power spectrum,
+:math:`P_{\delta I}` is the matter-intrinsic cross-spectrum,
+and :math:`P_{II}` is the intrinsic-intrinsic auto-spectrum.
 
-Galaxy-dependent amplitudes
----------------------------
+The distinction between LA and NLA is therefore entirely in
+the matter power spectrum:
 
-Intrinsic alignment strength depends on galaxy properties and
-sample selection. A single constant amplitude may therefore be
-insufficient to describe heterogeneous galaxy populations or
-samples spanning a broad redshift range.
+.. math::
 
-PLIMA separates these amplitude parameterizations from the matter
-power spectrum prescription. Every amplitude model below is
-available for both LA and NLA.
+   P_{\delta\delta}(k,z) =
+   \begin{cases}
+       P_{\mathrm{lin}}(k,z), & \mathrm{LA},\\
+       P_{\mathrm{nl}}(k,z), & \mathrm{NLA}.
+   \end{cases}
 
-.. list-table::
-   :header-rows: 1
-   :widths: 30 70
-   :class: plima-table
+Here, :math:`P_{\mathrm{lin}}` and :math:`P_{\mathrm{nl}}`
+denote the linear and nonlinear matter power spectra,
+respectively.
 
-   * - Function
-     - Description
-   * - :func:`plima.ia_const_amp`
-     - Constant alignment amplitude.
-   * - :func:`plima.ia_z_amp`
-     - Linear evolution with scale factor relative to a pivot.
-   * - :func:`plima.ia_z_powlaw_amp`
-     - Power-law redshift evolution.
-   * - :func:`plima.ia_lum_amp`
-     - Power-law luminosity and redshift dependence.
-   * - :func:`plima.ia_lum_broken_amp`
-     - Continuous broken luminosity power law, allowing different
-       alignment trends for faint and bright galaxies.
-   * - :func:`plima.ia_mass_amp`
-     - Halo mass dependence with optional red galaxy weighting.
-   * - :func:`plima.ia_mass_z_amp`
-     - Halo mass dependence with redshift-dependent normalization
-       and mass exponent.
-   * - :func:`plima.ia_lumfunc_amp`
-     - Effective amplitude incorporating luminosity function
-       weighting, red galaxy fractions and redshift evolution.
-   * - :func:`plima.ia_pop_amp`
-     - Effective amplitude of multiple galaxy populations.
+Under this convention, positive alignment amplitudes produce
+a negative matter-intrinsic cross-spectrum.
 
-A commonly used luminosity and redshift parameterization is
+PLIMA separates the alignment amplitude from the matter power
+spectrum prescription. All amplitude models described below
+are available for both LA and NLA.
+
+Constant amplitude
+------------------
+
+The simplest prescription assumes a constant alignment amplitude,
+
+.. math::
+
+   A(z) = A_0.
+
+Here, :math:`A_0` is the constant, dimensionless alignment
+amplitude.
+
+Although the amplitude is constant, the alignment response
+retains its cosmological and redshift dependence through
+the matter density and linear growth factor.
+
+Implemented in :func:`plima.ia_const_amp`.
+
+Models: ``la``, ``nla``.
+
+Redshift dependence
+-------------------
+
+Galaxy alignments may evolve with cosmic time. PLIMA provides
+two parameterizations of this evolution.
+
+Linear scale factor dependence
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The alignment amplitude evolves linearly with the scale factor,
+
+.. math::
+
+   A(z) = A_0 + B
+   \left(\frac{a(z)}{a_{\mathrm{p}}}-1\right),
+
+where :math:`a(z)=(1+z)^{-1}` is the scale factor,
+:math:`a_{\mathrm{p}}=(1+z_{\mathrm{p}})^{-1}` is the scale
+factor at the pivot redshift :math:`z_{\mathrm{p}}`,
+:math:`A_0` is the amplitude at the pivot, and :math:`B`
+controls the linear scale factor dependence.
+
+Implemented in :func:`plima.ia_z_amp`.
+
+Models: ``la_z``, ``nla_z``.
+
+Power-law redshift dependence
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+An alternative prescription describes redshift evolution
+through a power law,
+
+.. math::
+
+   A(z) = A_0
+   \left(\frac{1+z}{1+z_{\mathrm{p}}}\right)^\eta,
+
+where :math:`A_0` is the amplitude at the pivot redshift
+:math:`z_{\mathrm{p}}` and :math:`\eta` is the redshift
+power-law exponent :cite:p:`joachimi2011`.
+
+Implemented in :func:`plima.ia_z_powlaw_amp`.
+
+Models: ``la_z_powlaw``, ``nla_z_powlaw``.
+
+Luminosity dependence
+---------------------
+
+Galaxy luminosity is an observable tracer of galaxy properties
+that can influence alignment strength. Luminosity-dependent
+prescriptions account for differences between faint and bright
+galaxy populations.
+
+Power-law luminosity dependence
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The luminosity and redshift dependence can be combined as
 :cite:p:`joachimi2011`
 
 .. math::
 
-   A(L,z)=A_0
+   A(L,z) = A_0
    \left(\frac{L}{L_0}\right)^\beta
    \left(\frac{1+z}{1+z_{\mathrm{p}}}\right)^\eta,
 
-where the luminosity and redshift exponents control the
-dependence on galaxy brightness and cosmic time.
+where :math:`L` is the galaxy luminosity, :math:`L_0` is
+the reference luminosity, and :math:`\beta` is the luminosity
+power-law exponent. The normalization :math:`A_0` is the
+amplitude at the reference luminosity and pivot redshift.
 
-Population-dependent prescriptions allow these relations to be
-extended to mixed galaxy samples. Luminosity function weights
-and population fractions are supplied externally, for example
-using LFKit.
+The luminosity ratio can also be expressed in terms of
+absolute magnitudes,
 
-The mixed population prescription assumes deterministic alignment
-responses to a common tidal field. It does not include stochastic
-shape correlations or independent satellite alignment contributions.
+.. math::
 
-Luminosity function dependent alignment
----------------------------------------
+   \frac{L}{L_0} = 10^{-0.4(M-M_0)}.
 
-In a magnitude-limited survey, the observed galaxy population
-changes with redshift. Both the fraction of red galaxies and their
-luminosity distribution depend on the survey selection and the
-evolution of the underlying galaxy population.
+Here, :math:`M` and :math:`M_0` are the absolute magnitudes
+corresponding to :math:`L` and :math:`L_0`, respectively.
 
-The luminosity function dependent alignment prescription of
-:cite:t:`krause2016` accounts for these effects by combining
-luminosity-dependent alignment, galaxy population fractions and
-redshift evolution.
+Implemented in :func:`plima.ia_lum_amp`.
+
+Models: ``la_lum``, ``nla_lum``.
+
+Broken luminosity power law
+~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+A single power law need not describe alignment strength across
+the full luminosity range. A continuous broken power law allows
+different slopes below and above a characteristic luminosity,
+
+.. math::
+
+   A(L,z) = A_0
+   \left(\frac{1+z}{1+z_{\mathrm{p}}}\right)^\eta
+   \begin{cases}
+       \left(\frac{L}{L_{\mathrm{b}}}\right)^{\beta_{\mathrm{low}}},
+       & L < L_{\mathrm{b}},\\
+       \left(\frac{L}{L_{\mathrm{b}}}\right)^{\beta_{\mathrm{high}}},
+       & L \geq L_{\mathrm{b}}.
+   \end{cases}
+
+Here, :math:`L_{\mathrm{b}}` is the break luminosity,
+:math:`\beta_{\mathrm{low}}` and :math:`\beta_{\mathrm{high}}`
+are the luminosity power-law exponents below and above the
+break, respectively, and :math:`A_0` is the amplitude at
+the break and pivot redshift.
+
+Implemented in :func:`plima.ia_lum_broken_amp`.
+
+Models: ``la_lum_broken``, ``nla_lum_broken``.
+
+Halo mass dependence
+--------------------
+
+The strength of galaxy alignments may depend on the mass of
+the host dark matter halo. These prescriptions introduce halo
+mass dependence into the LA and NLA amplitudes without
+explicitly modelling one-halo alignment correlations.
+
+Power-law mass dependence
+~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The alignment amplitude is parameterized as
+
+.. math::
+
+   A(M_{\mathrm{h}}) =
+   A_0 f_{\mathrm{red}}
+   \left(\frac{M_{\mathrm{h}}}{M_{\mathrm{p}}}\right)^\beta,
+
+where :math:`M_{\mathrm{h}}` is the host halo mass,
+:math:`M_{\mathrm{p}}` is the pivot halo mass,
+:math:`A_0` is the amplitude of the red galaxy population
+at the pivot mass, and :math:`\beta` is the halo mass
+power-law exponent.
+
+The optional red galaxy fraction :math:`f_{\mathrm{red}}`
+accounts for dilution by an unaligned blue galaxy population.
+
+Implemented in :func:`plima.ia_mass_amp`.
+
+Models: ``la_m``, ``nla_m``.
+
+Mass and redshift dependence
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Both the normalization and mass dependence may evolve with
+redshift,
+
+.. math::
+
+   A(M_{\mathrm{h}},z) =
+   f_{\mathrm{red}}(z)\,\alpha(z)
+   \left(\frac{M_{\mathrm{h}}}{M_{\mathrm{p}}}\right)^{\beta(z)},
+
+where :math:`\alpha(z)` is the redshift-dependent amplitude
+normalization, :math:`\beta(z)` is the redshift-dependent
+mass exponent, and :math:`f_{\mathrm{red}}(z)` is the red
+galaxy fraction.
+
+Both the normalization and exponent follow quadratic
+redshift evolution,
+
+.. math::
+
+   \alpha(z) &= \alpha_0+\alpha_1z+\alpha_2z^2,\\
+   \beta(z) &= \beta_0+\beta_1z+\beta_2z^2.
+
+The coefficients :math:`\alpha_0`, :math:`\alpha_1` and
+:math:`\alpha_2` control the constant, linear and quadratic
+terms of the amplitude normalization, while
+:math:`\beta_0`, :math:`\beta_1` and :math:`\beta_2`
+control the corresponding terms of the mass exponent.
+
+This prescription allows the alignment strength and its
+dependence on halo mass to evolve independently.
+
+Implemented in :func:`plima.ia_mass_z_amp`.
+
+Models: ``la_m_z``, ``nla_m_z``.
+
+See :doc:`../examples/mass_dependence` for applications to
+galaxy populations with different host halo mass distributions.
+
+Luminosity function dependence
+------------------------------
+
+In a magnitude-limited survey, the luminosity distribution
+and composition of the observed galaxy population evolve
+with redshift. The luminosity function dependent prescription
+of :cite:t:`krause2016` accounts for these effects through
+a population-averaged alignment amplitude.
 
 Let :math:`\phi_{\mathrm{red}}(M,z)` and
-:math:`\phi_{\mathrm{tot}}(M,z)` denote the luminosity functions
-of red galaxies and the full galaxy population, respectively.
-The red galaxy fraction is
+:math:`\phi_{\mathrm{tot}}(M,z)` denote the luminosity
+functions of red galaxies and the full galaxy population,
+respectively, expressed per unit absolute magnitude.
+
+For a sample with bright and faint absolute magnitude limits
+:math:`M_{\mathrm{bright}}` and :math:`M_{\mathrm{faint}}(z)`,
+respectively, the red galaxy fraction is
 
 .. math::
 
-   f_{\mathrm{red}}(z)=
+   f_{\mathrm{red}}(z) =
+   \frac{\int \phi_{\mathrm{red}}(M,z)\,\mathrm{d}M}
+        {\int \phi_{\mathrm{tot}}(M,z)\,\mathrm{d}M},
+
+and the luminosity-weighted alignment contribution is
+
+.. math::
+
+   W_{\mathrm{red}}(z) =
    \frac{
-       \int_{M_{\mathrm{bright}}}^{M_{\mathrm{faint}}(z)}
-       \phi_{\mathrm{red}}(M,z)\,\mathrm{d}M
+       \int \phi_{\mathrm{red}}(M,z)
+       \left(\frac{L(M)}{L_0}\right)^\beta\,\mathrm{d}M
    }{
-       \int_{M_{\mathrm{bright}}}^{M_{\mathrm{faint}}(z)}
-       \phi_{\mathrm{tot}}(M,z)\,\mathrm{d}M
+       \int \phi_{\mathrm{red}}(M,z)\,\mathrm{d}M
    }.
 
-The faint absolute magnitude limit depends on redshift, survey
-depth and the adopted photometric corrections.
+Here, :math:`W_{\mathrm{red}}(z)` is the mean luminosity
+weight of the selected red galaxy population. All integrals
+are evaluated between the bright and faint magnitude limits.
 
-Assuming a power-law luminosity dependence, the mean alignment
-weight of the red galaxy population is
-
-.. math::
-
-   W_{\mathrm{red}}(z)=
-   \frac{
-       \int_{M_{\mathrm{bright}}}^{M_{\mathrm{faint}}(z)}
-       \phi_{\mathrm{red}}(M,z)
-       \left(\frac{L(M)}{L_0}\right)^\beta
-       \,\mathrm{d}M
-   }{
-       \int_{M_{\mathrm{bright}}}^{M_{\mathrm{faint}}(z)}
-       \phi_{\mathrm{red}}(M,z)\,\mathrm{d}M
-   },
-
-where the luminosity ratio can be expressed in terms of absolute
-magnitudes as
+The effective alignment amplitude is
 
 .. math::
 
-   \frac{L(M)}{L_0}=10^{-0.4(M-M_0)}.
-
-The effective alignment amplitude of the full galaxy sample is
-
-.. math::
-
-   A_{\mathrm{eff}}(z)=
+   A_{\mathrm{eff}}(z) =
    A_0 f_{\mathrm{red}}(z) W_{\mathrm{red}}(z)
    \left(\frac{1+z}{1+z_{\mathrm{low}}}\right)^{\eta_{\mathrm{low}}}
    R_{\mathrm{high}}(z),
 
-with an additional high-redshift evolution term
+where :math:`A_0` is the overall alignment normalization,
+:math:`\eta_{\mathrm{low}}` is the baseline redshift exponent,
+and :math:`z_{\mathrm{low}}` is its pivot redshift.
+The additional high-redshift evolution factor is
 
 .. math::
 
-   R_{\mathrm{high}}(z)=
+   R_{\mathrm{high}}(z) =
    \begin{cases}
        1, & z\leq z_{\mathrm{high}},\\
        \left(\frac{1+z}{1+z_{\mathrm{high}}}\right)^{
@@ -180,69 +328,77 @@ with an additional high-redshift evolution term
        }, & z>z_{\mathrm{high}}.
    \end{cases}
 
-Here, :math:`A_0` controls the overall alignment normalization,
-:math:`\beta` controls the luminosity dependence,
-:math:`\eta_{\mathrm{low}}` describes the baseline redshift
-evolution, and :math:`\eta_{\mathrm{high}}` introduces additional
-evolution above :math:`z_{\mathrm{high}}`.
+Here, :math:`z_{\mathrm{high}}` is the redshift above which
+the additional evolution is applied, and
+:math:`\eta_{\mathrm{high}}` is its power-law exponent.
 
-The baseline redshift evolution applies at all redshifts.
-The high-redshift term modifies this evolution continuously
-above its pivot. The default pivot redshifts in PLIMA are
+The baseline redshift evolution applies at all redshifts,
+while the additional high-redshift term modifies the evolution
+above its pivot. The default pivots are
 :math:`z_{\mathrm{low}}=0.30` and
 :math:`z_{\mathrm{high}}=0.75`.
 
-This prescription assumes that blue galaxies do not contribute
-to the intrinsic alignment signal. Their presence dilutes the
-effective alignment amplitude through the red galaxy fraction.
+PLIMA evaluates the alignment amplitude from externally
+supplied red galaxy fractions and luminosity-weighted averages.
+These quantities can be computed using LFKit.
 
-The amplitude is implemented in :func:`plima.ia_lumfunc_amp`
-and is available through the ``la_lumfunc`` and ``nla_lumfunc``
-models. LFKit provides the luminosity function integration,
-population fractions and luminosity-weighted averages.
+A shared luminosity function can also be used to jointly model
+intrinsic alignments and galaxy redshift distributions,
+as demonstrated by :cite:t:`sarcevic2025jmas`. This connects
+the alignment amplitude to the abundance, composition and
+redshift distribution of the observed galaxy population.
 
-Joint modelling with redshift distributions
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Implemented in :func:`plima.ia_lumfunc_amp`.
 
-:cite:t:`sarcevic2025jmas` extends this framework by using a
-shared luminosity function to model both intrinsic alignment
-and the redshift distribution of a magnitude-limited sample.
+Models: ``la_lumfunc``, ``nla_lumfunc``.
 
-For a purely magnitude-limited selection, the redshift
-distribution is proportional to
+See :doc:`../examples/populations` for applications to
+magnitude-limited galaxy samples.
+
+Mixed galaxy populations
+------------------------
+
+A galaxy sample may contain several populations with different
+alignment strengths, luminosities, morphologies or host halo
+masses.
+
+For populations responding deterministically to the same
+tidal field, the effective alignment amplitude is
 
 .. math::
 
-   \frac{\mathrm{d}N}{\mathrm{d}z\,\mathrm{d}\Omega}
-   =
-   \frac{\mathrm{d}V_{\mathrm{c}}}
-        {\mathrm{d}z\,\mathrm{d}\Omega}
-   \int_{M_{\mathrm{bright}}}^{M_{\mathrm{faint}}(z)}
-   \phi_{\mathrm{tot}}(M,z)\,\mathrm{d}M,
+   A_{\mathrm{eff}}(z) =
+   \sum_i f_i(z) A_i(z),
 
-where :math:`V_{\mathrm{c}}` is the comoving volume and
-:math:`\Omega` denotes solid angle.
+where the index :math:`i` runs over all galaxy populations,
+:math:`A_i(z)` is the alignment amplitude of population
+:math:`i`, and :math:`f_i(z)` is its relative contribution
+to the combined shape sample, satisfying
 
-The same luminosity function parameters therefore determine
-the abundance and composition of the source sample, its
-redshift distribution and its effective alignment amplitude.
-This introduces a physical connection between two systematic
-effects that are conventionally modelled independently.
+.. math::
 
-PLIMA provides the intrinsic alignment component of this
-framework, while LFKit provides the luminosity function
-quantities required by both models.
+   \sum_i f_i(z) = 1.
 
-See :doc:`../examples/populations` for an illustration using
-LSST Y1 and Y10 galaxy populations.
+Each population amplitude can be evaluated using any of the
+prescriptions described above. The resulting effective amplitude
+enters the common LA or NLA alignment response.
+
+Implemented in :func:`plima.ia_pop_amp`.
+
+Models: ``la_pop``, ``nla_pop``.
 
 Applicability
 -------------
 
-LA and NLA provide computationally inexpensive baseline models
-for cosmological analyses. Their accuracy depends on the galaxy
-sample, redshift range and spatial scales considered.
+LA and NLA provide computationally inexpensive prescriptions
+for modelling intrinsic alignments in cosmological analyses.
+The amplitude models account for different galaxy properties
+and population selection effects while retaining the same
+underlying tidal response.
 
-Neither prescription explicitly describes quadratic tidal
-responses, intrinsic B-modes or small-scale satellite alignments.
-These require more general modelling approaches.
+Neither LA nor NLA explicitly describes higher-order tidal
+operators, intrinsic B-modes, stochastic alignment correlations
+or independent satellite alignment contributions.
+
+These effects require more general approaches, described in
+:doc:`tatt` and :doc:`halo`.

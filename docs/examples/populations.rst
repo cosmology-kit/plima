@@ -8,7 +8,7 @@ the selection criteria of the survey.
 
 The following examples combine `LFKit
 <https://cosmology-kit.github.io/lfkit/>`_ and PLIMA to explore
-how galaxy population modelling affects intrinsic alignment
+how galaxy population modelling affects intrinsic alignments
 predictions.
 
 Luminosity function modelling in surveys

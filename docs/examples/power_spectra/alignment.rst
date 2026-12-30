@@ -4,7 +4,7 @@ LA and NLA power spectra
 Compute linear alignment (LA) and nonlinear linear alignment
 (NLA) power spectra using a CCL cosmology.
 
-See :doc:`../theory/alignment` for the model definitions.
+See :doc:`../../theory/alignment` for the model definitions.
 
 Matter and intrinsic alignment power spectra
 --------------------------------------------

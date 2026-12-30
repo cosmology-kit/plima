@@ -4,7 +4,7 @@ TA, TT and TATT power spectra
 Explore tidal alignment (TA), tidal torquing (TT) and their
 combined TATT model.
 
-See :doc:`../theory/tatt` for the model definitions and
+See :doc:`../../theory/tatt` for the model definitions and
 parameter conventions.
 
 The matter–intrinsic spectrum is shown as :math:`-P_{\delta I}`.

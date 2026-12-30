@@ -692,7 +692,7 @@ does not describe independent satellite alignment or stochastic
 contributions.
 
 See :doc:`../theory/alignment` for the alignment prescription and
-:doc:`halo` for the separate halo model treatment.
+:doc:`power_spectra/halo` for the separate halo model treatment.
 
 
 Redshift evolution of mass-dependent alignments

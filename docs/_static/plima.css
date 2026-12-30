@@ -269,3 +269,29 @@ figure img {
 #references .citation p em {
     font-style: normal;
 }
+
+/* Figure captions */
+figcaption,
+.caption {
+    font-size: 0.85rem;
+    color: var(--color-foreground-secondary);
+    line-height: 1.5;
+}
+
+figcaption p,
+.caption p {
+    font-size: inherit;
+    color: inherit;
+}
+
+/* Compact tables */
+table.plima-table.compact {
+  width: auto;
+  font-size: 0.85rem;
+  margin: 1rem auto 1.5rem;
+}
+
+table.plima-table.compact thead th,
+table.plima-table.compact tbody td {
+  padding: 0.3rem 0.65rem;
+}

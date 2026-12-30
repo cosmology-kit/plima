@@ -1,7 +1,7 @@
 Overview
 ========
 
-PLIMA models galaxy intrinsic alignment through physical amplitude
+PLIMA models galaxy intrinsic alignments through physical amplitude
 parameterizations and their corresponding three-dimensional power
 spectra.
 

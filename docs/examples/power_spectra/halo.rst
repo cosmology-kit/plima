@@ -4,7 +4,7 @@ Halo model power spectra
 Explore intrinsic alignment contributions from central and
 satellite galaxies using the halo model.
 
-See :doc:`../theory/halo` for the model definitions.
+See :doc:`../../theory/halo` for the model definitions.
 
 The matter–intrinsic spectrum is plotted as :math:`-P_{\delta I}`.
 Positive plotted spectra are displayed on logarithmic axes.
@@ -90,7 +90,7 @@ using the same central alignment amplitude.
        axes[1, j].set(
            xscale="log",
            xlabel=r"$k\ [\mathrm{Mpc}^{-1}]$",
-           ylabel=r"$P/P_{\rm NLA}-1$",
+           ylabel=r"$P/P_{\mathrm{NLA}}-1$",
        )
        axes[1, j].axhline(
            0, color="0.6", linewidth=0.8,

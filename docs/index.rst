@@ -3,12 +3,12 @@ PLIMA
 
 **Python Library for Intrinsic alignment Models and Amplitudes**
 
-Intrinsic alignment (IA) describes physical correlations between
+Intrinsic alignments (IA) describe physical correlations between
 galaxy shapes, orientations and the surrounding matter distribution.
 These correlations contaminate weak gravitational lensing measurements
 but also provide information about galaxy formation and cosmology.
 
-PLIMA provides a unified interface for modelling intrinsic alignment
+PLIMA provides a unified interface for modelling intrinsic alignments
 amplitudes and their three-dimensional power spectra. It supports
 linear alignment (LA), nonlinear linear alignment (NLA), tidal
 alignment and tidal torquing (TATT), and halo model prescriptions
