@@ -23,7 +23,8 @@ warnings.filterwarnings(
 # PLIMA palette
 # -----------------------------------------------------------------------------
 
-PLIMA_PURPLE, PLIMA_BLUE, PLIMA_TEAL, PLIMA_MINT, PLIMA_GREEN = style.palette
+PLIMA_PURPLE = style.PURPLE
+PLIMA_BLUE = style.BLUE
 
 PLIMA_DARK_PURPLE = style.pastelize(PLIMA_PURPLE, 0.40)
 PLIMA_DARK_BLUE = style.pastelize(PLIMA_BLUE, 0.40)

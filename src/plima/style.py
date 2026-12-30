@@ -23,6 +23,11 @@ from matplotlib.ticker import (
 )
 
 __all__ = [
+    "BLUE",
+    "GREEN",
+    "MINT",
+    "PURPLE",
+    "TEAL",
     "apply",
     "cmap",
     "cmap_discrete",
@@ -108,7 +113,10 @@ def get_colors(
 
 
 _colors = get_colors(N_COLORS)
-palette = [_colors[i] for i in (0, 4, 2, 1, 3)]
+
+PURPLE, BLUE, TEAL, MINT, GREEN = _colors
+
+palette = [PURPLE, GREEN, TEAL, BLUE, MINT]
 
 cmap = ListedColormap(
     get_colors(256),
