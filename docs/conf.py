@@ -25,18 +25,12 @@ warnings.filterwarnings(
 
 PLIMA_PURPLE, PLIMA_BLUE, PLIMA_TEAL, PLIMA_MINT, PLIMA_GREEN = style.palette
 
-PLIMA_DARK_PURPLE = style.pastelize(PLIMA_PURPLE, 0.25)
-PLIMA_DARK_BLUE = style.pastelize(PLIMA_BLUE, 0.25)
-PLIMA_DARK_TEAL = style.pastelize(PLIMA_TEAL, 0.25)
-PLIMA_DARK_MINT = style.pastelize(PLIMA_MINT, 0.25)
-PLIMA_DARK_GREEN = style.pastelize(PLIMA_GREEN, 0.25)
+PLIMA_DARK_PURPLE = style.pastelize(PLIMA_PURPLE, 0.40)
+PLIMA_DARK_BLUE = style.pastelize(PLIMA_BLUE, 0.40)
 
 PLIMA_THEME_COLORS = {
     "purple": (PLIMA_PURPLE, PLIMA_DARK_PURPLE),
     "blue": (PLIMA_BLUE, PLIMA_DARK_BLUE),
-    "teal": (PLIMA_TEAL, PLIMA_DARK_TEAL),
-    "mint": (PLIMA_MINT, PLIMA_DARK_MINT),
-    "green": (PLIMA_GREEN, PLIMA_DARK_GREEN),
 }
 
 
@@ -236,18 +230,18 @@ html_theme_options = {
         },
     ],
     "light_css_variables": {
-        "color-brand-primary": PLIMA_PURPLE,
-        "color-brand-content": PLIMA_PURPLE,
-        "color-link": PLIMA_PURPLE,
-        "color-link--hover": PLIMA_TEAL,
-        "color-link--visited": PLIMA_PURPLE,
+        "color-brand-primary": PLIMA_BLUE,
+        "color-brand-content": PLIMA_BLUE,
+        "color-link": PLIMA_BLUE,
+        "color-link--hover": PLIMA_PURPLE,
+        "color-link--visited": PLIMA_BLUE,
     },
     "dark_css_variables": {
-        "color-brand-primary": PLIMA_DARK_PURPLE,
-        "color-brand-content": PLIMA_DARK_PURPLE,
-        "color-link": PLIMA_DARK_PURPLE,
-        "color-link--hover": PLIMA_DARK_TEAL,
-        "color-link--visited": PLIMA_DARK_PURPLE,
+        "color-brand-primary": PLIMA_DARK_BLUE,
+        "color-brand-content": PLIMA_DARK_BLUE,
+        "color-link": PLIMA_DARK_BLUE,
+        "color-link--hover": PLIMA_DARK_PURPLE,
+        "color-link--visited": PLIMA_DARK_BLUE,
     },
 }
 
