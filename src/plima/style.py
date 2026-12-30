@@ -36,13 +36,13 @@ __all__ = [
 ]
 
 CMAP = "cmr.lavender"
-CMAP_RANGE = (0.4, 0.95)
-PASTEL = 0.25
+CMAP_RANGE = (0.25, 0.95)
+PASTEL = 0.20
 N_COLORS = 5
 
 DPI = 300
 FONT_SIZE = 14
-LINEWIDTH = 2
+LINEWIDTH = 3
 
 _BASE_CMAP = cmr.lavender
 
@@ -107,7 +107,8 @@ def get_colors(
     return [to_rgba(color, alpha) for color in colors]
 
 
-palette = get_colors(N_COLORS)
+_colors = get_colors(N_COLORS)
+palette = [_colors[i] for i in (0, 4, 2, 1, 3)]
 
 cmap = ListedColormap(
     get_colors(256),
@@ -115,7 +116,7 @@ cmap = ListedColormap(
 )
 
 cmap_discrete = ListedColormap(
-    palette,
+    _colors,
     name="plima_colors_discrete",
 )
 

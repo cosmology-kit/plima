@@ -104,6 +104,138 @@ The mixed population prescription assumes deterministic alignment
 responses to a common tidal field. It does not include stochastic
 shape correlations or independent satellite alignment contributions.
 
+Luminosity function dependent alignment
+---------------------------------------
+
+In a magnitude-limited survey, the observed galaxy population
+changes with redshift. Both the fraction of red galaxies and their
+luminosity distribution depend on the survey selection and the
+evolution of the underlying galaxy population.
+
+The luminosity function dependent alignment prescription of
+:cite:t:`krause2016` accounts for these effects by combining
+luminosity-dependent alignment, galaxy population fractions and
+redshift evolution.
+
+Let :math:`\phi_{\mathrm{red}}(M,z)` and
+:math:`\phi_{\mathrm{tot}}(M,z)` denote the luminosity functions
+of red galaxies and the full galaxy population, respectively.
+The red galaxy fraction is
+
+.. math::
+
+   f_{\mathrm{red}}(z)=
+   \frac{
+       \int_{M_{\mathrm{bright}}}^{M_{\mathrm{faint}}(z)}
+       \phi_{\mathrm{red}}(M,z)\,\mathrm{d}M
+   }{
+       \int_{M_{\mathrm{bright}}}^{M_{\mathrm{faint}}(z)}
+       \phi_{\mathrm{tot}}(M,z)\,\mathrm{d}M
+   }.
+
+The faint absolute magnitude limit depends on redshift, survey
+depth and the adopted photometric corrections.
+
+Assuming a power-law luminosity dependence, the mean alignment
+weight of the red galaxy population is
+
+.. math::
+
+   W_{\mathrm{red}}(z)=
+   \frac{
+       \int_{M_{\mathrm{bright}}}^{M_{\mathrm{faint}}(z)}
+       \phi_{\mathrm{red}}(M,z)
+       \left(\frac{L(M)}{L_0}\right)^\beta
+       \,\mathrm{d}M
+   }{
+       \int_{M_{\mathrm{bright}}}^{M_{\mathrm{faint}}(z)}
+       \phi_{\mathrm{red}}(M,z)\,\mathrm{d}M
+   },
+
+where the luminosity ratio can be expressed in terms of absolute
+magnitudes as
+
+.. math::
+
+   \frac{L(M)}{L_0}=10^{-0.4(M-M_0)}.
+
+The effective alignment amplitude of the full galaxy sample is
+
+.. math::
+
+   A_{\mathrm{eff}}(z)=
+   A_0 f_{\mathrm{red}}(z) W_{\mathrm{red}}(z)
+   \left(\frac{1+z}{1+z_{\mathrm{low}}}\right)^{\eta_{\mathrm{low}}}
+   R_{\mathrm{high}}(z),
+
+with an additional high-redshift evolution term
+
+.. math::
+
+   R_{\mathrm{high}}(z)=
+   \begin{cases}
+       1, & z\leq z_{\mathrm{high}},\\
+       \left(\frac{1+z}{1+z_{\mathrm{high}}}\right)^{
+           \eta_{\mathrm{high}}
+       }, & z>z_{\mathrm{high}}.
+   \end{cases}
+
+Here, :math:`A_0` controls the overall alignment normalization,
+:math:`\beta` controls the luminosity dependence,
+:math:`\eta_{\mathrm{low}}` describes the baseline redshift
+evolution, and :math:`\eta_{\mathrm{high}}` introduces additional
+evolution above :math:`z_{\mathrm{high}}`.
+
+The baseline redshift evolution applies at all redshifts.
+The high-redshift term modifies this evolution continuously
+above its pivot. The default pivot redshifts in PLIMA are
+:math:`z_{\mathrm{low}}=0.30` and
+:math:`z_{\mathrm{high}}=0.75`.
+
+This prescription assumes that blue galaxies do not contribute
+to the intrinsic alignment signal. Their presence dilutes the
+effective alignment amplitude through the red galaxy fraction.
+
+The amplitude is implemented in :func:`plima.ia_lumfunc_amp`
+and is available through the ``la_lumfunc`` and ``nla_lumfunc``
+models. LFKit provides the luminosity function integration,
+population fractions and luminosity-weighted averages.
+
+Joint modelling with redshift distributions
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+:cite:t:`sarcevic2025jmas` extends this framework by using a
+shared luminosity function to model both intrinsic alignment
+and the redshift distribution of a magnitude-limited sample.
+
+For a purely magnitude-limited selection, the redshift
+distribution is proportional to
+
+.. math::
+
+   \frac{\mathrm{d}N}{\mathrm{d}z\,\mathrm{d}\Omega}
+   =
+   \frac{\mathrm{d}V_{\mathrm{c}}}
+        {\mathrm{d}z\,\mathrm{d}\Omega}
+   \int_{M_{\mathrm{bright}}}^{M_{\mathrm{faint}}(z)}
+   \phi_{\mathrm{tot}}(M,z)\,\mathrm{d}M,
+
+where :math:`V_{\mathrm{c}}` is the comoving volume and
+:math:`\Omega` denotes solid angle.
+
+The same luminosity function parameters therefore determine
+the abundance and composition of the source sample, its
+redshift distribution and its effective alignment amplitude.
+This introduces a physical connection between two systematic
+effects that are conventionally modelled independently.
+
+PLIMA provides the intrinsic alignment component of this
+framework, while LFKit provides the luminosity function
+quantities required by both models.
+
+See :doc:`../examples/populations` for an illustration using
+LSST Y1 and Y10 galaxy populations.
+
 Applicability
 -------------
 

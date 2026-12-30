@@ -140,6 +140,7 @@ np.set_printoptions(precision=12, suppress=True)
 # Matplotlib plot directive
 # -----------------------------------------------------------------------------
 
+plot_basedir = str(Path(__file__).resolve().parent)
 plot_formats = [("png", style.DPI)]
 plot_html_show_source_link = False
 plot_html_show_formats = False
@@ -259,7 +260,7 @@ html_css_files = [
 
 # Scientific references
 bibtex_bibfiles = ["references.bib"]
-bibtex_reference_style = "author_year"
+bibtex_reference_style = "plima"
 bibtex_default_style = "plima"
 
 from pybtex.plugin import register_plugin
@@ -282,3 +283,93 @@ register_plugin(
     "plima",
     BibliographyStyle,
 )
+
+
+from sphinxcontrib.bibtex.plugin import (
+    register_plugin as register_reference_plugin,
+)
+from sphinxcontrib.bibtex.style.referencing import (
+    BracketStyle,
+    GroupReferenceStyle,
+)
+from sphinxcontrib.bibtex.style.referencing.author_year import (
+    AuthorYearReferenceStyle,
+)
+from sphinxcontrib.bibtex.style.referencing.basic_author_year import (
+    BasicAuthorYearTextualReferenceStyle,
+)
+from sphinxcontrib.bibtex.style.template import (
+    join,
+    join2,
+    post_text,
+    pre_text,
+    reference,
+    year,
+)
+
+
+class TextualReferenceStyle(BasicAuthorYearTextualReferenceStyle):
+    """Textual citations with fully linked author and year."""
+
+    def inner(self, role_name):
+        """Format a fully linked textual citation."""
+        return reference[
+            join(sep=self.text_reference_sep)[
+                self.person.author_or_editor_or_title(
+                    full="s" in role_name
+                ),
+                join[
+                    self.bracket.left,
+                    join2(
+                        sep1=self.pre_text_sep,
+                        sep2=self.post_text_sep,
+                    )[
+                        pre_text,
+                        year,
+                        post_text,
+                    ],
+                    self.bracket.right,
+                ],
+            ]
+        ]
+
+
+class ReferenceStyle(AuthorYearReferenceStyle):
+    """Author-year citations with fully linked textual references."""
+
+    def __post_init__(self):
+        """Replace the default textual citation style."""
+        super().__post_init__()
+
+        for i, style in enumerate(self.styles):
+            if isinstance(style, BasicAuthorYearTextualReferenceStyle):
+                self.styles[i] = TextualReferenceStyle(
+                    bracket=BracketStyle(left="(", right=")"),
+                    person=style.person,
+                    text_reference_sep=style.text_reference_sep,
+                    pre_text_sep=style.pre_text_sep,
+                    post_text_sep=style.post_text_sep,
+                )
+
+        GroupReferenceStyle.__post_init__(self)
+
+
+register_reference_plugin(
+    "sphinxcontrib.bibtex.style.referencing",
+    "plima",
+    ReferenceStyle,
+)
+
+# Display plot source code in collapsed dropdowns.
+from matplotlib.sphinxext.plot_directive import TEMPLATE
+
+plot_template = TEMPLATE.replace("{{ source_code }}", "") + """
+{% if source_code %}
+
+.. dropdown:: Python example
+   :icon: code
+
+{{ source_code | indent(3, true) }}
+
+{% endif %}
+"""
