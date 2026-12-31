@@ -7,6 +7,8 @@ from collections.abc import Sequence
 import cmasher as cmr
 import matplotlib as mpl
 import numpy as np
+from matplotlib.axes import Axes
+from matplotlib.axis import Axis
 from matplotlib.colors import (
     BoundaryNorm,
     ListedColormap,
@@ -14,26 +16,38 @@ from matplotlib.colors import (
     to_rgb,
     to_rgba,
 )
+from matplotlib.ticker import (
+    LogFormatterMathtext,
+    LogLocator,
+    SymmetricalLogLocator,
+)
 
 __all__ = [
+    "BLUE",
+    "GREEN",
+    "MINT",
+    "PURPLE",
+    "TEAL",
     "apply",
     "cmap",
     "cmap_discrete",
     "get_colors",
+    "loglog",
     "norm",
     "palette",
     "pastelize",
     "rcparams",
+    "symlog",
 ]
 
 CMAP = "cmr.lavender"
-CMAP_RANGE = (0.4, 0.95)
-PASTEL = 0.25
+CMAP_RANGE = (0.25, 0.95)
+PASTEL = 0.40
 N_COLORS = 5
 
 DPI = 300
 FONT_SIZE = 14
-LINEWIDTH = 1.5
+LINEWIDTH = 3
 
 _BASE_CMAP = cmr.lavender
 
@@ -61,34 +75,28 @@ def pastelize(color: str | Sequence[float], amount: float = PASTEL) -> str:
 def get_colors(
     n: int,
     *,
-    pastel_amount: float = PASTEL,
     alpha: float = 1.0,
 ) -> list[str] | list[tuple[float, float, float, float]]:
     """Sample colors from the PLIMA palette.
 
     Args:
         n: Number of colors.
-        pastel_amount: Fraction of white mixed into each color.
         alpha: Opacity between 0 and 1.
 
     Returns:
         Hexadecimal colors if alpha is 1, otherwise RGBA colors.
 
     Raises:
-        ValueError: If the number of colors, pastel amount or alpha
-            is invalid.
+        ValueError: If the number of colors or alpha is invalid.
     """
     if n < 1:
         raise ValueError("n must be positive.")
-
-    if not 0.0 <= pastel_amount <= 1.0:
-        raise ValueError("pastel_amount must lie between 0 and 1.")
 
     if not 0.0 <= alpha <= 1.0:
         raise ValueError("alpha must lie between 0 and 1.")
 
     colors = [
-        pastelize(_BASE_CMAP(x), pastel_amount)
+        pastelize(_BASE_CMAP(x))
         for x in np.linspace(*CMAP_RANGE, n)
     ]
 
@@ -98,15 +106,21 @@ def get_colors(
     return [to_rgba(color, alpha) for color in colors]
 
 
-palette = get_colors(N_COLORS)
+_colors = get_colors(N_COLORS)
+
+PURPLE, BLUE, TEAL, MINT, GREEN = _colors
+
+palette = [PURPLE, GREEN, TEAL, BLUE, MINT]
 
 cmap = ListedColormap(
     get_colors(256),
     name="plima_colors",
 )
 
+mpl.colormaps.register(cmap, force=True)
+
 cmap_discrete = ListedColormap(
-    palette,
+    _colors,
     name="plima_colors_discrete",
 )
 
@@ -117,12 +131,13 @@ norm = BoundaryNorm(
 
 rcparams = {
     "axes.prop_cycle": mpl.cycler(color=palette),
+    "image.cmap": cmap.name,
     "figure.dpi": DPI,
     "savefig.dpi": DPI,
     "savefig.bbox": "tight",
-    "font.family": "serif",
+    "font.family": "sans-serif",
     "font.size": FONT_SIZE,
-    "mathtext.fontset": "stix",
+    "mathtext.fontset": "dejavusans",
     "text.usetex": False,
     "axes.titlesize": FONT_SIZE,
     "axes.labelsize": FONT_SIZE - 1,
@@ -137,11 +152,62 @@ rcparams = {
     "ytick.right": True,
     "xtick.minor.visible": True,
     "ytick.minor.visible": True,
-    "legend.frameon": False,
+    "legend.frameon": True,
     "axes.grid": False,
+    "axes.formatter.use_mathtext": True,
+    "axes.formatter.limits": (-3, 3),
+    "axes.formatter.useoffset": False,
+    "axes.unicode_minus": True,
 }
 
 
 def apply() -> None:
     """Apply the default PLIMA Matplotlib plotting style."""
     mpl.rcParams.update(rcparams)
+
+
+def _log_ticks(axis: Axis, numticks: int) -> None:
+    """Configure powers-of-ten ticks on a logarithmic axis."""
+    axis.set_major_locator(LogLocator(base=10, numticks=numticks))
+    axis.set_major_formatter(LogFormatterMathtext(base=10, labelOnlyBase=True))
+
+
+def loglog(ax: Axes, *, numticks: int = 8) -> None:
+    """Apply logarithmic scales with powers-of-ten tick labels.
+
+    Args:
+        ax: Matplotlib axes.
+        numticks: Maximum number of major ticks requested per axis.
+    """
+    ax.set_xscale("log")
+    ax.set_yscale("log")
+
+    _log_ticks(ax.xaxis, numticks)
+    _log_ticks(ax.yaxis, numticks)
+
+
+def symlog(
+    ax: Axes,
+    *,
+    linthresh: float,
+    numticks: int = 9,
+) -> None:
+    """Apply a logarithmic x-axis and symmetric logarithmic y-axis.
+
+    Args:
+        ax: Matplotlib axes.
+        linthresh: Half-width of the linear region around zero.
+        numticks: Target maximum number of major ticks per axis.
+    """
+    ax.set_xscale("log")
+    ax.set_yscale("symlog", linthresh=linthresh)
+
+    _log_ticks(ax.xaxis, numticks)
+
+    locator = SymmetricalLogLocator(base=10, linthresh=linthresh)
+    locator.set_params(numticks=numticks)
+
+    ax.yaxis.set_major_locator(locator)
+    ax.yaxis.set_major_formatter(
+        LogFormatterMathtext(base=10, labelOnlyBase=True)
+    )

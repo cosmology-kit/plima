@@ -4,9 +4,15 @@ from collections.abc import Sequence
 
 import cmasher as cmr
 import matplotlib as mpl
+import matplotlib.pyplot as plt
 import numpy as np
 import pytest
 from matplotlib.colors import to_hex, to_rgb, to_rgba
+from matplotlib.ticker import (
+    LogFormatterMathtext,
+    LogLocator,
+    SymmetricalLogLocator,
+)
 
 from plima import style
 
@@ -55,28 +61,21 @@ def test_palette_sampling() -> None:
         style.pastelize(cmr.lavender(x), style.PASTEL) for x in samples
     ]
 
-    assert style.palette == expected
+    assert style.get_colors(style.N_COLORS) == expected
 
 
 def test_palette_defaults() -> None:
     """Tests that the default palette contains five pastel colors."""
     assert style.N_COLORS == 5
-    assert style.PASTEL == 0.25
-    assert style.CMAP_RANGE == (0.4, 0.95)
-    assert style.palette == style.get_colors(5)
-
-
-def test_get_colors_without_pastelization() -> None:
-    """Tests that zero pastelization preserves the sampled colors."""
-    samples = np.linspace(*style.CMAP_RANGE, 5)
-    expected = [to_hex(cmr.lavender(x)) for x in samples]
-
-    assert style.get_colors(5, pastel_amount=0.0) == expected
-
-
-def test_get_colors_full_pastelization() -> None:
-    """Tests that full pastelization produces white colors."""
-    assert style.get_colors(5, pastel_amount=1.0) == ["#ffffff"] * 5
+    assert style.PASTEL == 0.40
+    assert style.CMAP_RANGE == (0.25, 0.95)
+    assert style.palette == [
+        style.PURPLE,
+        style.GREEN,
+        style.TEAL,
+        style.BLUE,
+        style.MINT,
+    ]
 
 
 def test_pastelization_brightness() -> None:
@@ -91,7 +90,7 @@ def test_pastelization_brightness() -> None:
 def test_get_colors_alpha(alpha: float) -> None:
     """Tests that palette colors preserve the requested opacity."""
     colors = style.get_colors(5, alpha=alpha)
-    expected = [to_rgba(color, alpha) for color in style.palette]
+    expected = [to_rgba(color, alpha) for color in style.get_colors(5)]
 
     np.testing.assert_allclose(colors, expected)
 
@@ -101,13 +100,6 @@ def test_get_colors_invalid_n(n: int) -> None:
     """Tests that nonpositive palette sizes are rejected."""
     with pytest.raises(ValueError, match="positive"):
         style.get_colors(n)
-
-
-@pytest.mark.parametrize("amount", [-0.1, 1.1, np.nan, np.inf])
-def test_get_colors_invalid_pastel_amount(amount: float) -> None:
-    """Tests that invalid palette pastelization amounts are rejected."""
-    with pytest.raises(ValueError, match="pastel_amount"):
-        style.get_colors(5, pastel_amount=amount)
 
 
 @pytest.mark.parametrize("alpha", [-0.1, 1.1, np.nan, np.inf])
@@ -128,7 +120,7 @@ def test_discrete_colormap() -> None:
     """Tests that the discrete colormap contains the default colors."""
     assert style.cmap_discrete.N == style.N_COLORS
     assert style.cmap_discrete.name == "plima_colors_discrete"
-    assert list(style.cmap_discrete.colors) == style.palette
+    assert list(style.cmap_discrete.colors) == style.get_colors(5)
 
 
 def test_discrete_norm() -> None:
@@ -169,3 +161,68 @@ def test_color_cycle() -> None:
     assert style.rcparams["axes.prop_cycle"].by_key()["color"] == (
         style.palette
     )
+
+
+def test_loglog() -> None:
+    """Tests that logarithmic axes use powers-of-ten ticks."""
+    fig, ax = plt.subplots()
+
+    try:
+        style.loglog(ax)
+
+        assert ax.get_xscale() == "log"
+        assert ax.get_yscale() == "log"
+
+        for axis in (ax.xaxis, ax.yaxis):
+            assert isinstance(axis.get_major_locator(), LogLocator)
+            assert isinstance(axis.get_major_formatter(), LogFormatterMathtext)
+    finally:
+        plt.close(fig)
+
+
+@pytest.mark.parametrize("linthresh", [1e-3, 1e-5, 1e-8])
+def test_symlog(linthresh: float) -> None:
+    """Tests that signed logarithmic axes preserve the linear region."""
+    fig, ax = plt.subplots()
+
+    try:
+        style.symlog(ax, linthresh=linthresh)
+
+        assert ax.get_xscale() == "log"
+        assert ax.get_yscale() == "symlog"
+        assert ax.yaxis.get_transform().linthresh == linthresh
+
+        assert isinstance(ax.xaxis.get_major_locator(), LogLocator)
+        assert isinstance(ax.yaxis.get_major_locator(), SymmetricalLogLocator)
+        assert isinstance(ax.yaxis.get_major_formatter(), LogFormatterMathtext)
+    finally:
+        plt.close(fig)
+
+
+def test_symlog_signed_ticks() -> None:
+    """Tests that signed logarithmic ticks include both signs and zero."""
+    fig, ax = plt.subplots()
+
+    try:
+        style.symlog(ax, linthresh=1e-5)
+        ax.set_ylim(-1.0, 1.0)
+
+        ticks = ax.get_yticks()
+
+        assert np.any(ticks < 0)
+        assert np.any(ticks > 0)
+        assert 0 in ticks
+    finally:
+        plt.close(fig)
+
+
+@pytest.mark.parametrize("n", [1, 3, 5, 10, 256])
+def test_get_colors_always_pastelized(n: int) -> None:
+    """Tests that all sampled colors use the default pastelization."""
+    samples = np.linspace(*style.CMAP_RANGE, n)
+    expected = [
+        style.pastelize(cmr.lavender(x), style.PASTEL)
+        for x in samples
+    ]
+
+    assert style.get_colors(n) == expected

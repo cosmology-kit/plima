@@ -5,11 +5,11 @@
 /* Brand colors */
 
 html[data-theme] {
-  --color-brand-primary: var(--plima-purple);
-  --color-brand-content: var(--plima-purple);
-  --color-link: var(--plima-purple);
-  --color-link--visited: var(--plima-purple);
-  --color-link--hover: var(--plima-teal);
+  --color-brand-primary: var(--plima-blue);
+  --color-brand-content: var(--plima-blue);
+  --color-link: var(--plima-blue);
+  --color-link--visited: var(--plima-blue);
+  --color-link--hover: var(--plima-purple);
 }
 
 /* ==========================================================================
@@ -22,11 +22,11 @@ a {
 
 .sidebar-tree a,
 .sidebar-tree a:visited {
-  color: var(--plima-purple);
+  color: var(--plima-blue);
 }
 
 .sidebar-tree a:hover {
-  color: var(--plima-teal);
+  color: var(--plima-purple);
 }
 
 /* ==========================================================================
@@ -48,13 +48,13 @@ a {
 }
 
 .sidebar-brand-text {
-  color: var(--plima-purple);
+  color: var(--plima-blue);
   font-weight: 600;
   letter-spacing: 0.02em;
 }
 
 .sidebar-brand:hover .sidebar-brand-text {
-  color: var(--plima-teal);
+  color: var(--plima-purple);
 }
 
 /* ==========================================================================
@@ -89,8 +89,8 @@ a {
    ========================================================================== */
 
 .content h1 {
-  color: var(--plima-purple);
-  border-bottom: 3px solid var(--plima-purple);
+  color: var(--plima-blue);
+  border-bottom: 3px solid var(--plima-blue);
   padding-bottom: 0.3em;
 }
 
@@ -104,11 +104,11 @@ a {
 .content h4,
 .content h5,
 .content h6 {
-  color: var(--plima-teal);
+  color: var(--plima-purple);
 }
 
 .headerlink:hover {
-  color: var(--plima-mint);
+  color: var(--plima-purple);
 }
 
 /* ==========================================================================
@@ -116,7 +116,7 @@ a {
    ========================================================================== */
 
 .highlight :is(.k, .kd, .kn, .kp, .kr, .kt) {
-  color: var(--plima-purple);
+  color: var(--plima-blue);
   font-weight: 600;
 }
 
@@ -125,7 +125,7 @@ a {
 }
 
 .highlight :is(.s, .s1, .s2, .sa, .sb, .sc, .sd, .se, .si) {
-  color: var(--plima-teal);
+  color: var(--plima-purple);
 }
 
 .highlight :is(.m, .mi, .mf, .mh, .mo) {
@@ -133,7 +133,7 @@ a {
 }
 
 .highlight :is(.o, .ow) {
-  color: var(--plima-purple);
+  color: var(--plima-blue);
 }
 
 .highlight :is(.c, .ch, .cm, .c1, .cs, .cp) {
@@ -151,11 +151,11 @@ code.descname {
 }
 
 .sig .k {
-  color: var(--plima-purple);
+  color: var(--plima-blue);
 }
 
 a.reference code {
-  color: var(--plima-purple);
+  color: var(--plima-blue);
 }
 
 /* ==========================================================================
@@ -163,11 +163,11 @@ a.reference code {
    ========================================================================== */
 
 .admonition:is(.note, .tip, .hint, .important) {
-  border-left: 0.25rem solid var(--plima-teal);
+  border-left: 0.25rem solid var(--plima-purple);
 }
 
 .admonition:is(.warning, .caution, .attention, .danger, .error) {
-  border-left: 0.25rem solid var(--plima-purple);
+  border-left: 0.25rem solid var(--plima-blue);
 }
 
 /* ==========================================================================
@@ -180,11 +180,11 @@ a.reference code {
 
 .sd-card-header,
 .sd-card-title {
-  color: var(--plima-purple);
+  color: var(--plima-blue);
 }
 
 .sd-card:hover .sd-card-title {
-  color: var(--plima-teal);
+  color: var(--plima-purple);
 }
 
 /* ==========================================================================
@@ -196,7 +196,7 @@ table.plima-table {
   margin: 1.5rem 0 2rem;
   border-collapse: separate;
   border-spacing: 0;
-  border: 1px solid var(--plima-purple);
+  border: 1px solid var(--plima-blue);
   border-radius: 10px;
   overflow: hidden;
   font-size: 0.96rem;
@@ -205,13 +205,13 @@ table.plima-table {
 table.plima-table thead th {
   background: color-mix(
     in srgb,
-    var(--plima-purple) 20%,
+    var(--plima-blue) 20%,
     var(--color-background-primary)
   );
   color: var(--color-foreground-primary);
   font-weight: 600;
   padding: 0.65rem 0.95rem;
-  border-bottom: 2px solid var(--plima-purple);
+  border-bottom: 2px solid var(--plima-blue);
 }
 
 table.plima-table tbody td {
@@ -223,7 +223,7 @@ table.plima-table tbody td {
 table.plima-table tbody tr:nth-child(odd) {
   background: color-mix(
     in srgb,
-    var(--plima-purple) 8%,
+    var(--plima-blue) 8%,
     var(--color-background-primary)
   );
 }
@@ -231,7 +231,7 @@ table.plima-table tbody tr:nth-child(odd) {
 table.plima-table tbody tr:nth-child(even) {
   background: color-mix(
     in srgb,
-    var(--plima-teal) 8%,
+    var(--plima-blue) 3%,
     var(--color-background-primary)
   );
 }
@@ -242,7 +242,7 @@ table.plima-table tbody tr:last-child td {
 
 table.plima-table tbody td:first-child {
   font-weight: 600;
-  color: var(--plima-purple);
+  color: var(--plima-blue);
 }
 
 /* ==========================================================================
@@ -254,4 +254,56 @@ div.figure img,
 figure img {
   max-width: 100%;
   height: auto;
+}
+
+/* Scientific bibliography */
+#references .citation > .label {
+    display: none;
+}
+
+#references .citation {
+    display: block;
+    margin-bottom: 1rem;
+}
+
+#references .citation p em {
+    font-style: normal;
+}
+
+/* Figure captions */
+figcaption,
+.caption {
+    font-size: 0.85rem;
+    color: var(--color-foreground-secondary);
+    line-height: 1.5;
+}
+
+figcaption p,
+.caption p {
+    font-size: inherit;
+    color: inherit;
+}
+
+/* Compact tables */
+table.plima-table.compact {
+  width: auto;
+  font-size: 0.85rem;
+  margin: 1rem auto 1.5rem;
+}
+
+table.plima-table.compact thead th,
+table.plima-table.compact tbody td {
+  padding: 0.3rem 0.65rem;
+}
+
+/* Grouped tables */
+table.plima-table.grouped tbody td[colspan] {
+  background: color-mix(
+    in srgb,
+    var(--plima-blue) 15%,
+    var(--color-background-primary)
+  );
+  color: var(--color-foreground-primary);
+  font-weight: 600;
+  padding: 0.55rem 0.95rem;
 }

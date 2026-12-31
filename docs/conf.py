@@ -23,20 +23,15 @@ warnings.filterwarnings(
 # PLIMA palette
 # -----------------------------------------------------------------------------
 
-PLIMA_PURPLE, PLIMA_BLUE, PLIMA_TEAL, PLIMA_MINT, PLIMA_GREEN = style.palette
+PLIMA_PURPLE = style.PURPLE
+PLIMA_BLUE = style.BLUE
 
-PLIMA_DARK_PURPLE = style.pastelize(PLIMA_PURPLE, 0.25)
-PLIMA_DARK_BLUE = style.pastelize(PLIMA_BLUE, 0.25)
-PLIMA_DARK_TEAL = style.pastelize(PLIMA_TEAL, 0.25)
-PLIMA_DARK_MINT = style.pastelize(PLIMA_MINT, 0.25)
-PLIMA_DARK_GREEN = style.pastelize(PLIMA_GREEN, 0.25)
+PLIMA_DARK_PURPLE = style.pastelize(PLIMA_PURPLE, 0.40)
+PLIMA_DARK_BLUE = style.pastelize(PLIMA_BLUE, 0.40)
 
 PLIMA_THEME_COLORS = {
     "purple": (PLIMA_PURPLE, PLIMA_DARK_PURPLE),
     "blue": (PLIMA_BLUE, PLIMA_DARK_BLUE),
-    "teal": (PLIMA_TEAL, PLIMA_DARK_TEAL),
-    "mint": (PLIMA_MINT, PLIMA_DARK_MINT),
-    "green": (PLIMA_GREEN, PLIMA_DARK_GREEN),
 }
 
 
@@ -99,6 +94,7 @@ extensions = [
     "sphinx.ext.githubpages",
     "sphinx.ext.mathjax",
     "sphinx_design",
+    "sphinxcontrib.bibtex",
     "sphinx_multiversion",
     "sphinx_copybutton",
     "matplotlib.sphinxext.plot_directive",
@@ -139,6 +135,7 @@ np.set_printoptions(precision=12, suppress=True)
 # Matplotlib plot directive
 # -----------------------------------------------------------------------------
 
+plot_basedir = str(Path(__file__).resolve().parent)
 plot_formats = [("png", style.DPI)]
 plot_html_show_source_link = False
 plot_html_show_formats = False
@@ -204,9 +201,9 @@ html_theme_options = {
     "source_repository": "https://github.com/cosmology-kit/plima/",
     "source_branch": "main",
     "source_directory": "docs/",
-    "light_logo": "plima_logo.svg",
-    "dark_logo": "plima_logo.svg",
-    "sidebar_hide_name": True,
+    "light_logo": "plima_icon.svg",
+    "dark_logo": "plima_icon.svg",
+    "sidebar_hide_name": False,
     "footer_icons": [
         {
             "name": "GitHub",
@@ -234,18 +231,18 @@ html_theme_options = {
         },
     ],
     "light_css_variables": {
-        "color-brand-primary": PLIMA_PURPLE,
-        "color-brand-content": PLIMA_PURPLE,
-        "color-link": PLIMA_PURPLE,
-        "color-link--hover": PLIMA_TEAL,
-        "color-link--visited": PLIMA_PURPLE,
+        "color-brand-primary": PLIMA_BLUE,
+        "color-brand-content": PLIMA_BLUE,
+        "color-link": PLIMA_BLUE,
+        "color-link--hover": PLIMA_PURPLE,
+        "color-link--visited": PLIMA_BLUE,
     },
     "dark_css_variables": {
-        "color-brand-primary": PLIMA_DARK_PURPLE,
-        "color-brand-content": PLIMA_DARK_PURPLE,
-        "color-link": PLIMA_DARK_PURPLE,
-        "color-link--hover": PLIMA_DARK_TEAL,
-        "color-link--visited": PLIMA_DARK_PURPLE,
+        "color-brand-primary": PLIMA_DARK_BLUE,
+        "color-brand-content": PLIMA_DARK_BLUE,
+        "color-link": PLIMA_DARK_BLUE,
+        "color-link--hover": PLIMA_DARK_PURPLE,
+        "color-link--visited": PLIMA_DARK_BLUE,
     },
 }
 
@@ -255,3 +252,119 @@ html_css_files = [
     "plima-palette.css",
     "plima.css",
 ]
+
+# Scientific references
+bibtex_bibfiles = ["references.bib"]
+bibtex_reference_style = "plima"
+bibtex_default_style = "plima"
+
+from pybtex.plugin import register_plugin
+from pybtex.style.formatting.plain import Style
+from pybtex.style.template import tag
+
+
+class BibliographyStyle(Style):
+    """Bibliography with emphasized paper titles."""
+
+    def format_title(self, e, which_field, as_sentence=True):
+        """Format paper titles in bold."""
+        return tag("strong")[
+            super().format_title(e, which_field, as_sentence)
+        ]
+
+
+register_plugin(
+    "pybtex.style.formatting",
+    "plima",
+    BibliographyStyle,
+)
+
+
+from sphinxcontrib.bibtex.plugin import (
+    register_plugin as register_reference_plugin,
+)
+from sphinxcontrib.bibtex.style.referencing import (
+    BracketStyle,
+    GroupReferenceStyle,
+)
+from sphinxcontrib.bibtex.style.referencing.author_year import (
+    AuthorYearReferenceStyle,
+)
+from sphinxcontrib.bibtex.style.referencing.basic_author_year import (
+    BasicAuthorYearTextualReferenceStyle,
+)
+from sphinxcontrib.bibtex.style.template import (
+    join,
+    join2,
+    post_text,
+    pre_text,
+    reference,
+    year,
+)
+
+
+class TextualReferenceStyle(BasicAuthorYearTextualReferenceStyle):
+    """Textual citations with fully linked author and year."""
+
+    def inner(self, role_name):
+        """Format a fully linked textual citation."""
+        return reference[
+            join(sep=self.text_reference_sep)[
+                self.person.author_or_editor_or_title(
+                    full="s" in role_name
+                ),
+                join[
+                    self.bracket.left,
+                    join2(
+                        sep1=self.pre_text_sep,
+                        sep2=self.post_text_sep,
+                    )[
+                        pre_text,
+                        year,
+                        post_text,
+                    ],
+                    self.bracket.right,
+                ],
+            ]
+        ]
+
+
+class ReferenceStyle(AuthorYearReferenceStyle):
+    """Author-year citations with fully linked textual references."""
+
+    def __post_init__(self):
+        """Replace the default textual citation style."""
+        super().__post_init__()
+
+        for i, style in enumerate(self.styles):
+            if isinstance(style, BasicAuthorYearTextualReferenceStyle):
+                self.styles[i] = TextualReferenceStyle(
+                    bracket=BracketStyle(left="(", right=")"),
+                    person=style.person,
+                    text_reference_sep=style.text_reference_sep,
+                    pre_text_sep=style.pre_text_sep,
+                    post_text_sep=style.post_text_sep,
+                )
+
+        GroupReferenceStyle.__post_init__(self)
+
+
+register_reference_plugin(
+    "sphinxcontrib.bibtex.style.referencing",
+    "plima",
+    ReferenceStyle,
+)
+
+# Display plot source code in collapsed dropdowns.
+from matplotlib.sphinxext.plot_directive import TEMPLATE
+
+plot_template = TEMPLATE.replace("{{ source_code }}", "") + """
+{% if source_code %}
+
+.. dropdown:: Python example
+   :icon: code
+
+{{ source_code | indent(3, true) }}
+
+{% endif %}
+"""

@@ -2,7 +2,7 @@
 
 The alignment amplitudes and responses are independent of the matter
 power spectrum prescription. Linear alignment uses linear matter power,
-while nonlinear alignment uses nonlinear matter power.
+while nonlinear linear alignment uses nonlinear matter power.
 """
 
 from __future__ import annotations
@@ -389,7 +389,7 @@ def ia_pop_amp(
 ) -> NDArray[np.float64]:
     """Return the effective amplitude of mixed galaxy populations.
 
-    Assumes deterministic linear or nonlinear alignment responses
+    Assumes deterministic LA or NLA responses
     to the same underlying tidal field. Population fractions
     represent the relative weights of the populations in the
     combined shape sample.

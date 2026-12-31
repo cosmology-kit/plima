@@ -16,7 +16,7 @@ with support for CCL, CAMB and CLASS.
 
 All built-in models support CCL, CAMB and CLASS.
 
-### Linear and nonlinear alignment
+### Linear alignment (LA) and nonlinear linear alignment (NLA)
 
 | Prescription | LA | NLA |
 |---|---|---|

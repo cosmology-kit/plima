@@ -1,4 +1,4 @@
-"""Tests for CCL linear and nonlinear alignment power spectra."""
+"""Tests for CCL LA and NLA power spectra."""
 
 import numpy as np
 import pyccl as ccl
