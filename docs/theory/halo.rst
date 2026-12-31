@@ -482,3 +482,36 @@ shear profile, halo model ingredients and alignment amplitudes.
 
 The windowed prescription additionally depends on the
 phenomenological transition scales.
+
+
+Interactive halo alignment
+--------------------------
+
+The interactive illustration below connects central and satellite
+galaxy alignments to their impact on the observed cosmic shear
+angular power spectrum.
+
+The central amplitude :math:`A_{\rm IA}` controls the tidal
+alignment response, while the satellite amplitude :math:`a_{\rm 1h}`
+controls radial alignments within halos, with :math:`b=-2`.
+
+The angular power spectra are calculated using the full PLIMA halo
+model and projected using CCL,
+
+.. math::
+
+   C_\ell^{\rm obs}
+   = C_\ell^{GG} + 2C_\ell^{GI} + C_\ell^{II}.
+
+The galaxy orientation changes are exaggerated for visual clarity.
+The angular power spectra are evaluated using the physical model
+parameters, including central, satellite and mixed contributions.
+
+.. raw:: html
+
+   <iframe
+       src="../_static/interactive/alignment.html"
+       title="Interactive halo model intrinsic alignment"
+       loading="lazy"
+       style="display:block;width:100%;max-width:680px;height:800px;margin:0 auto;border:0;">
+   </iframe>
