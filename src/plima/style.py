@@ -42,7 +42,7 @@ __all__ = [
 
 CMAP = "cmr.lavender"
 CMAP_RANGE = (0.25, 0.95)
-PASTEL = 0.20
+PASTEL = 0.40
 N_COLORS = 5
 
 DPI = 300
@@ -75,34 +75,28 @@ def pastelize(color: str | Sequence[float], amount: float = PASTEL) -> str:
 def get_colors(
     n: int,
     *,
-    pastel_amount: float = PASTEL,
     alpha: float = 1.0,
 ) -> list[str] | list[tuple[float, float, float, float]]:
     """Sample colors from the PLIMA palette.
 
     Args:
         n: Number of colors.
-        pastel_amount: Fraction of white mixed into each color.
         alpha: Opacity between 0 and 1.
 
     Returns:
         Hexadecimal colors if alpha is 1, otherwise RGBA colors.
 
     Raises:
-        ValueError: If the number of colors, pastel amount or alpha
-            is invalid.
+        ValueError: If the number of colors or alpha is invalid.
     """
     if n < 1:
         raise ValueError("n must be positive.")
-
-    if not 0.0 <= pastel_amount <= 1.0:
-        raise ValueError("pastel_amount must lie between 0 and 1.")
 
     if not 0.0 <= alpha <= 1.0:
         raise ValueError("alpha must lie between 0 and 1.")
 
     colors = [
-        pastelize(_BASE_CMAP(x), pastel_amount)
+        pastelize(_BASE_CMAP(x))
         for x in np.linspace(*CMAP_RANGE, n)
     ]
 
@@ -123,6 +117,8 @@ cmap = ListedColormap(
     name="plima_colors",
 )
 
+mpl.colormaps.register(cmap, force=True)
+
 cmap_discrete = ListedColormap(
     _colors,
     name="plima_colors_discrete",
@@ -135,6 +131,7 @@ norm = BoundaryNorm(
 
 rcparams = {
     "axes.prop_cycle": mpl.cycler(color=palette),
+    "image.cmap": cmap.name,
     "figure.dpi": DPI,
     "savefig.dpi": DPI,
     "savefig.bbox": "tight",

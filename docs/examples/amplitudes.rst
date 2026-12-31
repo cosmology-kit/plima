@@ -96,7 +96,7 @@ indicated by the dotted line.
    fig, ax = plt.subplots(figsize=(7, 4))
 
    values = [-2, -1, 0, 1, 2]
-   colors = style.cmap(np.linspace(0.25, 0.95, len(values)))
+   colors = style.get_colors(len(values))
 
    for eta, color in zip(values, colors):
        amplitude = ia_z_powlaw_amp(
@@ -146,7 +146,7 @@ higher redshift.
    fig, ax = plt.subplots(figsize=(7, 4))
 
    values = [-1, -0.5, 0, 0.5, 1]
-   colors = style.cmap(np.linspace(0.25, 0.95, len(values)))
+   colors = style.get_colors(len(values))
 
    for b_ia, color in zip(values, colors):
        amplitude = ia_z_amp(
@@ -191,7 +191,7 @@ All curves intersect at :math:`L/L_{\mathrm{ref}}=1`, while
    fig, ax = plt.subplots(figsize=(7, 4))
 
    values = [0.0, 0.5, 1.0, 1.5]
-   colors = style.cmap(np.linspace(0.25, 0.95, len(values)))
+   colors = style.get_colors(len(values))
 
    for beta, color in zip(values, colors):
        amplitude = ia_lum_amp(
@@ -245,7 +245,7 @@ stronger luminosity dependence.
    fig, ax = plt.subplots(figsize=(7, 4))
 
    values = [0.0, 0.5, 1.0, 1.5]
-   colors = style.cmap(np.linspace(0.25, 0.95, len(values)))
+   colors = style.get_colors(len(values))
 
    for beta, color in zip(values, colors):
        amplitude = ia_lum_amp(
@@ -316,7 +316,7 @@ while the dashed curve shows a single power law with
    )
 
    values = [0.0, 0.3, 0.6]
-   colors = style.cmap(np.linspace(0.25, 0.95, len(values)))
+   colors = style.get_colors(len(values))
 
    for beta_low, color in zip(values, colors):
        amplitude = ia_lum_broken_amp(
@@ -462,7 +462,7 @@ indicated by the dotted line.
    fig, ax = plt.subplots(figsize=(7, 4))
 
    values = [0.0, 0.3, 0.6, 1.0]
-   colors = style.cmap(np.linspace(0.25, 0.95, len(values)))
+   colors = style.get_colors(len(values))
 
    for beta, color in zip(values, colors):
        amplitude = ia_mass_amp(

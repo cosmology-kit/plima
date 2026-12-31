@@ -61,7 +61,7 @@ independent of the choice of h.
    )
 
    axes[0].set_ylabel(
-       r"$\log_{10}(M_{\rm eff}/[h^{-1}M_\odot])$"
+       r"$\log_{10}(M_{\rm eff}/(h^{-1}M_\odot))$"
    )
    axes[1].set_ylabel(r"$f_{\rm red}$")
    axes[2].set_ylabel(r"$A_{\rm IA}$")
@@ -107,10 +107,10 @@ calibration for that mass definition.
 
    A_{\rm eff}(z) =
    \frac{
-       \int \mathrm{d}\log_{10}M\,
+       \int \mathrm{d}\log_{10}(M/M_\odot)\,
        w(M,z) A_{\rm IA}(M,z)
    }{
-       \int \mathrm{d}\log_{10}M\,w(M,z)
+       \int \mathrm{d}\log_{10}(M/M_\odot)\,w(M,z)
    },
 
 where
@@ -118,7 +118,7 @@ where
 .. math::
 
    w(M,z)=
-   \frac{\mathrm{d}n_h}{\mathrm{d}\log_{10}M}N_c(M,z).
+   \frac{\mathrm{d}n_h}{\mathrm{d}\log_{10}(M/M_\odot)}N_c(M,z).
 
 .. plot::
    :include-source: True
@@ -290,7 +290,7 @@ evaluated at the median mass is
    =
    \exp\left[
        \frac{1}{2}
-       \beta^2(\ln 10)^2\sigma_{\log_{10}M}^2
+       \beta^2(\ln 10)^2\sigma_{\log_{10}(M/M_\odot)}^2
    \right].
 
 .. plot::
@@ -456,7 +456,7 @@ satellites are included here.
            weight, log_mass, axis=1,
        )
 
-       label = fr"$\sigma_{{\ln M}}={width}$"
+       label = fr"$\sigma_{{\ln(M/M_\odot)}}={width}$"
 
        axes[0].plot(
            log_mass, occupation,
@@ -765,7 +765,7 @@ range of the simulation calibration.
        axes[1].plot(
            z, amplitude,
            color=style.palette[i],
-           label=fr"$\log_{{10}}M={np.log10(mi):.2f}$",
+           label=fr"$\log_{{10}}(M/M_\odot)={np.log10(mi):.2f}$",
        )
 
    axes[0].set_xlabel(r"$M\ [M_\odot]$")
@@ -942,7 +942,7 @@ The interaction term is
 .. math::
 
    \Delta A_{\rm interaction}(z) =
-   \int \mathrm{d}\log_{10}M\,
+   \int \mathrm{d}\log_{10}(M/M_\odot)\,
    \left[p(M,z)-p(M,z_{\rm ref})\right]
    \left[A(M,z)-A(M,z_{\rm ref})\right].
 
@@ -972,11 +972,11 @@ The arithmetic and geometric means are defined as
 .. math::
 
    \overline{M} =
-   \int \mathrm{d}\log_{10}M\,p(M,z)M,
+   \int \mathrm{d}\log_{10}(M/M_\odot)\,p(M,z)M,
 
    M_{\rm geom} =
-   10^{\int \mathrm{d}\log_{10}M\,
-   p(M,z)\log_{10}M}.
+   M_\odot\,10^{\int \mathrm{d}\log_{10}(M/M_\odot)\,
+   p(M,z)\log_{10}(M/M_\odot)}.
 
 We use a smooth central occupation and vary the exponent of the
 mass-dependent alignment relation.
