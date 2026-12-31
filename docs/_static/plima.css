@@ -295,3 +295,15 @@ table.plima-table.compact thead th,
 table.plima-table.compact tbody td {
   padding: 0.3rem 0.65rem;
 }
+
+/* Grouped tables */
+table.plima-table.grouped tbody td[colspan] {
+  background: color-mix(
+    in srgb,
+    var(--plima-blue) 15%,
+    var(--color-background-primary)
+  );
+  color: var(--color-foreground-primary);
+  font-weight: 600;
+  padding: 0.55rem 0.95rem;
+}

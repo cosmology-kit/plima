@@ -94,6 +94,6 @@ to illustrate their physical parameter dependence.
    :maxdepth: 2
 
    amplitudes
-   populations
-   mass_dependence
+   populations/index
    power_spectra/index
+   custom_models

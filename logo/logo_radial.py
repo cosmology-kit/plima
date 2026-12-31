@@ -1,11 +1,11 @@
-"""Generate the PLIMA radial alignment logo."""
+"""Generate the PLIMA intrinsic alignments logo."""
 
 from pathlib import Path
 from shutil import copyfile
 
 import matplotlib.pyplot as plt
 import numpy as np
-from matplotlib.patches import Circle, Ellipse
+from matplotlib.patches import Ellipse
 
 from plima import style
 
@@ -14,59 +14,59 @@ STATIC_DIR = OUTPUT_DIR.parent / "docs" / "_static"
 
 
 def make_logo(*, wordmark: bool = True) -> None:
-    """Generate a symmetric radial alignment logo.
+    """Generate the PLIMA E-mode and B-mode alignment logo.
 
     Args:
         wordmark: Whether to include the PLIMA wordmark.
     """
-    colors = style.get_colors(5)
-    angles = np.array([30.0, 90.0, 150.0])
-    radius = 1.0
+    # Radius, galaxy count, rotation, ellipticity, color.
+    rings = (
+        (0.40, 6, 0.0, 0.48, style.BLUE),
+        (0.88, 10, 45.0, 0.38, style.TEAL),
+    )
 
     with plt.rc_context(style.rcparams):
-        fig, ax = plt.subplots(figsize=(4, 3) if wordmark else (4, 2.4))
-
-        for angle, color in zip(angles, colors[1:4][::-1]):
-            theta = np.deg2rad(angle)
-            x = radius * np.cos(theta)
-            y = radius * np.sin(theta)
-
-            ax.add_patch(
-                Ellipse(
-                    (x, y),
-                    width=0.8,
-                    height=0.325,
-                    angle=angle,
-                    facecolor="none",
-                    edgecolor=color,
-                    linewidth=3.0,
-                )
-            )
-
-        ax.add_patch(
-            Circle(
-                (0.0, 0.0),
-                radius=0.065,
-                facecolor=colors[4],
-                edgecolor="none",
-            )
+        fig, ax = plt.subplots(
+            figsize=(4, 4.5) if wordmark else (4, 4),
         )
+
+        for radius, count, rotation, e, color in rings:
+            angles = np.linspace(
+                0, 2 * np.pi, count, endpoint=False,
+            )
+
+            axis_ratio = (1 - e) / (1 + e)
+
+            for theta in angles:
+                ax.add_patch(
+                    Ellipse(
+                        (
+                            radius * np.cos(theta),
+                            radius * np.sin(theta),
+                        ),
+                        width=0.22 / np.sqrt(axis_ratio),
+                        height=0.22 * np.sqrt(axis_ratio),
+                        angle=np.degrees(theta) + rotation,
+                        facecolor=color,
+                        edgecolor="none",
+                    )
+                )
 
         if wordmark:
             ax.text(
                 0.0,
-                -0.35,
+                -1.30,
                 "plima",
                 ha="center",
                 va="center",
                 fontsize=40,
                 fontfamily="sans-serif",
-                color=colors[0],
+                color=style.BLUE,
             )
 
         ax.set_aspect("equal")
-        ax.set_xlim(-1.4, 1.4)
-        ax.set_ylim(-0.65 if wordmark else -0.12, 1.5)
+        ax.set_xlim(-1.12, 1.12)
+        ax.set_ylim(-1.55 if wordmark else -1.12, 1.12)
         ax.axis("off")
 
         fig.subplots_adjust(

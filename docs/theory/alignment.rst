@@ -261,7 +261,7 @@ Implemented in :func:`plima.ia_mass_z_amp`.
 
 Models: ``la_m_z``, ``nla_m_z``.
 
-See :doc:`../examples/mass_dependence` for applications to
+See :doc:`../examples/populations/mass_dependence` for applications to
 galaxy populations with different host halo mass distributions.
 
 Luminosity function dependence
@@ -352,7 +352,7 @@ Implemented in :func:`plima.ia_lumfunc_amp`.
 
 Models: ``la_lumfunc``, ``nla_lumfunc``.
 
-See :doc:`../examples/populations` for applications to
+See :doc:`../examples/populations/luminosity_dependence` for applications to
 magnitude-limited galaxy samples.
 
 Mixed galaxy populations

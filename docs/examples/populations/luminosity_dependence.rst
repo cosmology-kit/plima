@@ -1,5 +1,5 @@
-Galaxy population modelling
-===========================
+Luminosity-dependent galaxy populations
+=======================================
 
 The intrinsic alignment signal of a galaxy sample depends on
 its composition, luminosity distribution and redshift evolution.
@@ -362,6 +362,195 @@ evaluated in this extrapolated regime. These results illustrate
 sensitivity to the luminosity proxy rather than a calibrated
 physical wavelength dependence of intrinsic alignments.
 
+
+Comparison of alignment prescriptions
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Different intrinsic alignment prescriptions assign different
+alignment strengths to galaxies of a given luminosity and
+redshift. Averaging these prescriptions over the same galaxy
+luminosity function allows us to compare their effective
+alignment amplitudes.
+
+For each photometric band, we calculate
+
+.. math::
+
+   A_{\rm eff}(z) =
+   \frac{
+       \int \phi_{\rm red}(M,z) A_{\rm IA}(M,z)\,\mathrm{d}M
+   }{
+       \int \phi_{\rm red}(M,z)\,\mathrm{d}M
+   }.
+
+We compare a single luminosity power law, a broken luminosity
+power law and a luminosity function dependent prescription
+with additional high-redshift evolution.
+
+All prescriptions use the same reference magnitude, amplitude
+normalisation and baseline redshift evolution. The parameter
+values are illustrative rather than observational best fits.
+
+.. plot::
+   :include-source: True
+
+   import matplotlib.pyplot as plt
+   import numpy as np
+
+   from lfkit.lf import lf_weighted_average, luminosity_weight
+   from lfkit.models import evolving_schechter
+   from lfkit.photometry.luminosities import luminosity_ratio
+   from plima import (
+       ia_lum_amp,
+       ia_lum_broken_amp,
+       ia_lumfunc_amp,
+       style,
+   )
+
+   style.apply()
+   colors = style.get_colors(3)
+
+   z = np.linspace(0.01, 3.0, 300)
+
+   # Table 5 of Loveday et al. (2012).
+   red_lfs = {
+       "g": (0.0126, -19.30, -0.43, 3.6, -3.9, -24, -16),
+       "r": (0.0111, -20.34, -0.57, 1.8, -1.2, -24, -16),
+       "i": (0.0116, -20.73, -0.54, 2.0, -1.8, -25, -17),
+   }
+
+   m_reference = -22.0
+   a_ia = 5.92
+   eta = -0.47
+   pivot = 0.3
+   beta = 1.1
+
+   fig, axes = plt.subplots(
+       1, 3, figsize=(14, 4.5),
+       sharex=True, sharey=True,
+   )
+
+   for ax, (band, values) in zip(axes, red_lfs.items()):
+       phi, m_star, alpha, q, p, bright, faint = values
+
+       red = {
+           "phi_kwargs": {"phi_0_star": phi, "p": p},
+           "m_star_kwargs": {"m_0_star": m_star, "q": q},
+           "alpha_kwargs": {"alpha": alpha},
+       }
+
+       bounds = {
+           "lf_kwargs": red,
+           "m_bright": bright,
+           "m_faint": faint,
+       }
+
+       single = lf_weighted_average(
+           z, evolving_schechter,
+           weight=lambda m, z: ia_lum_amp(
+               z=z,
+               a_ia=a_ia,
+               luminosity_ratio=luminosity_ratio(m, m_reference),
+               beta=beta,
+               eta=eta,
+               pivot_redshift=pivot,
+           ),
+           **bounds,
+       )
+
+       broken = lf_weighted_average(
+           z, evolving_schechter,
+           weight=lambda m, z: ia_lum_broken_amp(
+               z=z,
+               a_ia=a_ia,
+               luminosity_ratio=luminosity_ratio(m, m_reference),
+               break_ratio=1.0,
+               beta_low=0.0,
+               beta_high=beta,
+               eta=eta,
+               pivot_redshift=pivot,
+           ),
+           **bounds,
+       )
+
+       average = lf_weighted_average(
+           z, evolving_schechter,
+           weight=luminosity_weight,
+           weight_kwargs={
+               "m_reference": m_reference,
+               "beta": beta,
+           },
+           **bounds,
+       )
+
+       lumfunc = ia_lumfunc_amp(
+           z=z,
+           a_ia=a_ia,
+           luminosity_weighted_average=average,
+           red_frac=1.0,
+           eta_low_z=eta,
+           eta_high_z=1.0,
+           low_z_pivot=pivot,
+           high_z_pivot=0.75,
+       )
+
+       amplitudes = {
+           "Single power law": single,
+           "Broken power law": broken,
+           "LF dependent": lumfunc,
+       }
+
+       z_max = 0.3 if band == "g" else 0.5
+       valid = z <= z_max
+
+       for color, (label, amplitude) in zip(
+           colors, amplitudes.items(),
+       ):
+           ax.plot(
+               z[valid], amplitude[valid],
+               color=color, label=label,
+           )
+
+           start = np.flatnonzero(valid)[-1]
+
+           ax.plot(
+               z[start:], amplitude[start:],
+               color=color, linestyle="--",
+           )
+
+       ax.set(
+           title=f"{band}-band",
+           xlabel="Redshift",
+           xlim=(0, 3),
+       )
+
+   axes[0].set_ylabel(r"$A_{\rm IA}(z)$")
+   axes[0].legend()
+
+   fig.tight_layout()
+   plt.show()
+
+Each panel compares the effective alignment amplitudes
+obtained using the same red galaxy luminosity function.
+
+The single power law assigns progressively smaller alignment
+weights to fainter galaxies. The broken power law instead
+assumes a constant alignment strength below the reference
+luminosity, increasing the relative contribution of faint
+galaxies.
+
+The luminosity function dependent prescription coincides
+with the single power law below the high-redshift pivot
+but introduces additional redshift evolution above it.
+
+Differences between photometric bands reflect the interplay
+between the luminosity distribution and the adopted alignment
+prescription. The dashed curves indicate extrapolation beyond
+the reliable redshift ranges of the luminosity function fits.
+
+These comparisons illustrate model sensitivity rather than
+a calibrated wavelength dependence of intrinsic alignments.
+
 Luminosity function parameter sensitivity
 -----------------------------------------
 
@@ -539,9 +728,10 @@ function at a given redshift.
 
 For a purely red galaxy sample, the luminosity function
 normalisation cancels in the weighted average. Density evolution
-therefore affects the effective alignment amplitude through
-population mixing rather than through the normalised luminosity
-distribution itself.
+affects the effective amplitude through population mixing instead.
+Independent measurements of galaxy number densities and population
+fractions can therefore help distinguish density evolution from
+changes in intrinsic alignment strength.
 
 Survey depth
 ------------
@@ -684,10 +874,380 @@ alignment signal simply because it detects more galaxies.
 Additional faint galaxies can change both the red galaxy
 fraction and the average luminosity-dependent alignment weight.
 
-The differences between the curves illustrate why forecasts
-for surveys with different depths require a consistent model
-of galaxy selection, rather than assuming that the same
-effective alignment amplitude applies to every source sample.
+Changing survey depth modifies both population composition
+and luminosity weighting. Comparing samples with different magnitude
+limits can therefore help distinguish selection effects from
+explicit alignment evolution, provided their luminosity functions
+and selection criteria are consistently modelled.
+
+
+Red galaxy fraction
+-------------------
+
+The effective intrinsic alignment amplitude of a galaxy sample
+depends on the relative abundance of its constituent populations.
+If blue galaxies have negligible intrinsic alignments, their
+presence dilutes the alignment signal of the red galaxy population.
+
+In this limit, the effective alignment amplitude is
+
+.. math::
+
+   A_{\rm IA}(z) = f_{\rm red}(z) A_{\rm red}(z),
+
+where :math:`A_{\rm red}(z)` includes the luminosity dependence
+and explicit redshift evolution of the red galaxy alignment
+amplitude.
+
+Here we compare four illustrative red galaxy fraction
+prescriptions while keeping the red galaxy luminosity function,
+magnitude range and intrinsic alignment parameters fixed.
+
+.. plot::
+   :include-source: True
+
+   import matplotlib.pyplot as plt
+   import numpy as np
+
+   from lfkit.lf import lf_weighted_average, luminosity_weight
+   from lfkit.models import evolving_schechter
+   from plima import ia_lumfunc_amp, style
+
+   style.apply()
+   colors = style.get_colors(4)
+
+   z = np.linspace(0.01, 3.0, 300)
+
+   red = {
+       "phi_kwargs": {"phi_0_star": 0.0111, "p": -1.2},
+       "m_star_kwargs": {"m_0_star": -20.34, "q": 1.8},
+       "alpha_kwargs": {"alpha": -0.57},
+   }
+
+   average = lf_weighted_average(
+       z, evolving_schechter,
+       lf_kwargs=red,
+       m_bright=-24,
+       m_faint=-16,
+       weight=luminosity_weight,
+       weight_kwargs={
+           "m_reference": -22.0,
+           "beta": 1.1,
+       },
+   )
+
+   fractions = {
+       "Purely red": np.ones_like(z),
+       "Constant": np.full_like(z, 0.5),
+       "Slow evolution": 0.8 * np.exp(-0.5 * z),
+       "Fast evolution": 0.8 * np.exp(-1.5 * z),
+   }
+
+   fig, axes = plt.subplots(1, 2, figsize=(11, 5))
+
+   for color, (label, fraction) in zip(
+       colors, fractions.items(),
+   ):
+       amplitude = ia_lumfunc_amp(
+           z=z,
+           a_ia=5.92,
+           red_frac=fraction,
+           luminosity_weighted_average=average,
+           eta_low_z=-0.47,
+           eta_high_z=0.0,
+       )
+
+       axes[0].plot(
+           z, fraction,
+           color=color, label=label,
+       )
+
+       valid = z <= 0.5
+       start = np.flatnonzero(valid)[-1]
+
+       axes[1].plot(
+           z[valid], amplitude[valid],
+           color=color, label=label,
+       )
+
+       axes[1].plot(
+           z[start:], amplitude[start:],
+           color=color, linestyle="--",
+       )
+
+   axes[0].set_ylabel(r"$f_{\rm red}(z)$")
+   axes[0].set_ylim(0, 1.05)
+
+   axes[1].set_ylabel(r"$A_{\rm IA}(z)$")
+
+   for ax in axes:
+       ax.set(xlabel="Redshift", xlim=(0, 3))
+       ax.legend()
+
+   fig.tight_layout()
+   plt.show()
+
+The left panel shows the assumed red galaxy fractions.
+The right panel shows their effect on the effective
+intrinsic alignment amplitude.
+
+A constant red galaxy fraction is exactly degenerate with
+the overall alignment normalisation. A redshift-dependent fraction
+can additionally mimic explicit alignment redshift evolution.
+Whether this degeneracy can be broken depends on the functional
+forms of the two evolution prescriptions. Independent measurements
+of population fractions provide additional information.
+
+The red galaxy luminosity function corresponds to the
+GAMA r-band fit used in the preceding photometric band
+example. Dashed amplitude curves indicate extrapolation
+beyond its reliable redshift range.
+
+The red galaxy fractions are illustrative and are not
+derived from observationally calibrated galaxy populations.
+
+
+Population and alignment degeneracies
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Population evolution can mimic both the normalisation and
+redshift dependence of the intrinsic alignment amplitude.
+
+Consider a red galaxy fraction described by
+
+.. math::
+
+   f_{\rm red}(z) =
+   f_0 \left(\frac{1+z}{1+z_0}\right)^\gamma,
+
+where :math:`f_0` is the red galaxy fraction at the pivot
+redshift and :math:`\gamma` describes its evolution.
+
+Using the same pivot for the explicit alignment redshift
+dependence, and neglecting additional high-redshift evolution,
+the effective amplitude becomes
+
+.. math::
+
+   A_{\rm IA}(z) =
+   A_0 f_0
+   \left(\frac{1+z}{1+z_0}\right)^{\eta+\gamma}
+   \left\langle
+       \left(\frac{L}{L_0}\right)^\beta
+   \right\rangle_{\rm red}.
+
+The effective amplitude therefore depends on the product
+:math:`A_0 f_0` and the sum :math:`\eta+\gamma`, rather than
+on the four parameters independently.
+
+.. plot::
+   :include-source: True
+   :align: center
+
+   import matplotlib.pyplot as plt
+   import numpy as np
+
+   from matplotlib.colors import TwoSlopeNorm
+
+   from lfkit.lf import lf_weighted_average, luminosity_weight
+   from lfkit.models import evolving_schechter
+   from plima import ia_lumfunc_amp, style
+
+   style.apply()
+
+   z = np.array([0.5, 1.5])
+   pivot = 0.3
+
+   red = {
+       "phi_kwargs": {"phi_0_star": 0.0111, "p": -1.2},
+       "m_star_kwargs": {"m_0_star": -20.34, "q": 1.8},
+       "alpha_kwargs": {"alpha": -0.57},
+   }
+
+   average = lf_weighted_average(
+       z, evolving_schechter,
+       lf_kwargs=red,
+       m_bright=-24,
+       m_faint=-16,
+       weight=luminosity_weight,
+       weight_kwargs={
+           "m_reference": -22.0,
+           "beta": 1.1,
+       },
+   )
+
+   a_fid = 5.92
+   f_fid = 0.5
+   eta_fid = -0.47
+   gamma_fid = -1.0
+
+   x = (1 + z) / (1 + pivot)
+
+   fiducial = ia_lumfunc_amp(
+       z=z,
+       a_ia=a_fid,
+       red_frac=f_fid * x**gamma_fid,
+       luminosity_weighted_average=average,
+       eta_low_z=eta_fid,
+       low_z_pivot=pivot,
+   )
+
+   a_values = np.linspace(2.0, 10.0, 81)
+   f_values = np.linspace(0.2, 0.8, 81)
+
+   eta_values = np.linspace(-1.5, 0.5, 81)
+   gamma_values = np.linspace(-2.0, 0.0, 81)
+
+   normalisation = np.empty(
+       (f_values.size, a_values.size, z.size),
+   )
+
+   evolution = np.empty(
+       (gamma_values.size, eta_values.size, z.size),
+   )
+
+   for i, fraction in enumerate(f_values):
+       for j, amplitude in enumerate(a_values):
+           normalisation[i, j] = ia_lumfunc_amp(
+               z=z,
+               a_ia=amplitude,
+               red_frac=fraction * x**gamma_fid,
+               luminosity_weighted_average=average,
+               eta_low_z=eta_fid,
+               low_z_pivot=pivot,
+           )
+
+   for i, gamma in enumerate(gamma_values):
+       for j, eta in enumerate(eta_values):
+           evolution[i, j] = ia_lumfunc_amp(
+               z=z,
+               a_ia=a_fid,
+               red_frac=f_fid * x**gamma,
+               luminosity_weighted_average=average,
+               eta_low_z=eta,
+               low_z_pivot=pivot,
+           )
+
+   results = [
+       (
+           a_values, f_values,
+           normalisation / fiducial - 1,
+           a_fid, f_fid,
+           r"IA amplitude $A_0$",
+           r"Red galaxy fraction $f_0$",
+       ),
+       (
+           eta_values, gamma_values,
+           evolution / fiducial - 1,
+           eta_fid, gamma_fid,
+           r"IA redshift evolution $\eta$",
+           r"Red fraction evolution $\gamma$",
+       ),
+   ]
+
+   vmax = np.percentile(
+       np.abs([result[2][:, :, -1] for result in results]),
+       90,
+   )
+
+   norm = TwoSlopeNorm(
+       vmin=-vmax, vcenter=0, vmax=vmax,
+   )
+
+   fig, axes = plt.subplots(
+       1, 2, figsize=(12, 5),
+       layout="constrained",
+   )
+
+   for ax, result in zip(axes, results):
+       xx, yy, delta, x_fid, y_fid, xlabel, ylabel = result
+
+       image = ax.pcolormesh(
+           xx, yy, delta[:, :, -1],
+           cmap=style.cmap,
+           norm=norm,
+           shading="auto",
+       )
+
+       for i, zi in enumerate(z[::-1]):
+           index = z.size - i - 1
+
+           ax.contour(
+               xx, yy, delta[:, :, index],
+               levels=[0.0],
+               colors=["white", "black"][i],
+               linestyles=["-", "--"][i],
+               linewidths=[3, 1.5][i],
+           )
+
+           ax.plot(
+               [], [],
+               color=["white", "black"][i],
+               linestyle=["-", "--"][i],
+               label=fr"$z={zi:g}$",
+           )
+
+       ax.scatter(
+           x_fid, y_fid,
+           marker="o",
+           facecolor="white",
+           edgecolor="black",
+           linewidth=1.0,
+           s=90,
+           label="Fiducial",
+           zorder=5,
+       )
+
+       ax.set(xlabel=xlabel, ylabel=ylabel)
+       ax.legend(loc="lower left", facecolor="0.7")
+
+   fig.colorbar(
+       image,
+       ax=axes,
+       label=r"$\Delta_A(z=1.5)$",
+       ticks=np.linspace(-vmax, vmax, 5),
+       extend="both",
+   )
+
+   plt.show()
+
+The colour map shows the fractional deviation from the
+fiducial alignment amplitude at :math:`z=1.5`.
+
+The left panel illustrates the degeneracy between the
+intrinsic alignment normalisation and the red galaxy fraction.
+The equal-amplitude contours follow
+
+.. math::
+
+   A_0 f_0 = A_0^{\rm fid} f_0^{\rm fid}.
+
+The right panel illustrates the degeneracy between population
+evolution and explicit alignment redshift evolution. The
+equal-amplitude contours follow
+
+.. math::
+
+   \eta+\gamma = \eta^{\rm fid}+\gamma^{\rm fid}.
+
+In both panels, the contours at different redshifts overlap.
+Unlike degeneracies involving luminosity evolution, these
+degeneracies cannot be broken by measuring the effective
+alignment amplitude at additional redshifts alone.
+
+Independent information about galaxy population composition
+or alignment strength is therefore required to distinguish
+these effects.
+
+These are exact degeneracies within the assumed power-law
+population model, with a fixed luminosity-weighted response
+and negligible blue galaxy alignments. More general population
+models need not exhibit the same exact degeneracies.
+
+The luminosity function is extrapolated beyond its calibrated
+redshift range for the illustrative calculation at
+:math:`z=1.5`. The contours represent equal-amplitude
+conditions rather than statistical confidence regions.
 
 Luminosity dependence
 ---------------------
@@ -833,9 +1393,11 @@ redshift because the red galaxy fraction and explicit alignment
 redshift evolution remain present.
 
 The effect of increasing :math:`\beta` is not simply an overall
-rescaling of the amplitude. It depends on how the selected
-luminosity distribution evolves relative to the reference
-luminosity.
+rescaling of the amplitude because the selected luminosity
+distribution evolves with redshift. Luminosity evolution can
+therefore mimic changes in :math:`\beta`. Comparing samples
+selected by luminosity or redshift can help distinguish these
+effects.
 
 Photometric corrections
 -----------------------
@@ -991,11 +1553,11 @@ are identical in both cases. The differences arise because
 the corrections change which part of the galaxy luminosity
 function enters the observed sample.
 
-Photometric corrections therefore influence intrinsic alignment
-predictions indirectly through the red galaxy fraction and
-luminosity-weighted alignment response. Their treatment should
-be consistent with the magnitude convention and luminosity
-function calibration adopted in the analysis.
+Photometric corrections influence intrinsic alignment
+predictions through population fractions and luminosity weighting.
+Errors in these corrections can therefore mimic alignment evolution.
+Independent photometric calibration helps distinguish selection
+effects from physical alignment evolution.
 
 Luminosity function and alignment degeneracies
 ----------------------------------------------
@@ -1219,14 +1781,15 @@ the red galaxy fraction, :math:`P` changes the red galaxy
 fraction without affecting the normalised luminosity
 distribution at a given redshift.
 
-Comparing the contours at different redshifts illustrates how
-redshift-dependent measurements can help distinguish galaxy
-population evolution from the intrinsic alignment prescription.
+At a single redshift, parameter combinations along each contour
+are indistinguishable in the effective alignment amplitude.
+The contours change with redshift, indicating that joint
+measurements at multiple redshifts can potentially break these
+degeneracies.
 
-These curves represent equal-amplitude conditions, not
-statistical confidence regions. Quantifying the actual
-parameter constraints would additionally require an observable,
-a covariance model and a likelihood.
+These are equal-amplitude contours, not statistical confidence
+regions. Whether the degeneracies can be resolved in practice
+depends on the observables, measurement precision and covariance.
 
 Luminosity contributions to intrinsic alignments
 ------------------------------------------------
@@ -1422,4 +1985,4 @@ luminosity function evolution, magnitude selection, red galaxy
 fraction and the explicit redshift evolution of the intrinsic
 alignment prescription.
 
-See :doc:`../theory/alignment` for the mathematical prescription.
+See :doc:`../../theory/alignment` for the mathematical prescription.

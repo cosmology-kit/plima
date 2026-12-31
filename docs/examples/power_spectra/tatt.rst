@@ -7,11 +7,11 @@ combined TATT model.
 See :doc:`../../theory/tatt` for the model definitions and
 parameter conventions.
 
-The matter–intrinsic spectrum is shown as :math:`-P_{\delta I}`.
-Symmetric logarithmic axes preserve sign changes.
-
-The matter–intrinsic spectrum is shown as :math:`-P_{\delta I}`.
-Symmetric logarithmic axes preserve sign changes.
+The magnitude of the matter--intrinsic spectrum is shown as
+:math:`|P_{\delta I}|`. Solid and dashed curves indicate negative
+and positive matter--intrinsic correlations, respectively.
+Positive auto-spectra are displayed on logarithmic axes.
+Signed auto-spectra, if present, retain their sign.
 
 Comparing alignment models
 --------------------------
@@ -53,9 +53,17 @@ intrinsic–intrinsic spectra across alignment models.
            cosmo, model, k=k, z=z, **params,
        )
 
-       axes[0].plot(
-           k, -spectra["matter_intrinsic"](k, a),
+       power = spectra["matter_intrinsic"](k, a)
+
+       line, = axes[0].plot(
+           k, np.where(power < 0, -power, np.nan),
            label=model.upper(),
+       )
+
+       axes[0].plot(
+           k, np.where(power > 0, power, np.nan),
+           color=line.get_color(),
+           linestyle="--",
        )
        axes[1].plot(
            k, spectra["intrinsic_intrinsic"](k, a),
@@ -63,7 +71,7 @@ intrinsic–intrinsic spectra across alignment models.
        )
 
    axes[0].set(
-       ylabel=r"$-P_{\delta I}(k)\ [\mathrm{Mpc}^3]$",
+       ylabel=r"$|P_{\delta I}|(k)\ [\mathrm{Mpc}^3]$",
        title="Matter–intrinsic",
    )
    axes[1].set(
@@ -73,14 +81,27 @@ intrinsic–intrinsic spectra across alignment models.
 
    for ax in axes:
        ax.set_xlabel(r"$k\ [\mathrm{Mpc}^{-1}]$")
-       ax.axhline(0, color="0.6", linewidth=0.8)
        ax.legend()
 
    for ax in axes:
-       style.symlog(ax, linthresh=1e-5)
+       if any(np.any(line.get_ydata() < 0) for line in ax.lines):
+           style.symlog(ax, linthresh=1e-5)
+           ax.set_xscale("log")
+       else:
+           style.loglog(ax)
 
    plt.tight_layout()
    plt.show()
+
+Unlike LA and NLA, the perturbative alignment prescriptions
+introduce additional contributions with distinct scale
+dependences. The combined TATT spectrum contains both individual
+contributions and cross-correlations between alignment operators.
+
+The resulting differences cannot generally be reproduced by
+rescaling a single NLA amplitude. Measurements across scales
+can therefore provide information about the additional
+alignment contributions.
 
 
 Tidal torquing amplitude
@@ -131,14 +152,20 @@ alignment amplitude fixed.
        for ax, key in zip(axes, keys):
            power = spectra[key](k, a)
            if key == "matter_intrinsic":
-               power = -power
-           ax.plot(
-               k, power,
-               label=fr"$A_2={a2}$",
-           )
+               line, = ax.plot(
+                   k, np.where(power < 0, -power, np.nan),
+                   label=fr"$A_2={a2}$",
+               )
+               ax.plot(
+                   k, np.where(power > 0, power, np.nan),
+                   color=line.get_color(),
+                   linestyle="--",
+               )
+           else:
+               ax.plot(k, power, label=fr"$A_2={a2}$")
 
    labels = [
-       r"$-P_{\delta I}$",
+       r"$|P_{\delta I}|$",
        r"$P_{II}^{EE}$",
        r"$P_{II}^{BB}$",
    ]
@@ -148,14 +175,25 @@ alignment amplitude fixed.
            xlabel=r"$k\ [\mathrm{Mpc}^{-1}]$",
            ylabel=label + r"$\ [\mathrm{Mpc}^3]$",
        )
-       ax.axhline(0, color="0.6", linewidth=0.8)
 
    axes[0].legend()
    for ax in axes:
-       style.symlog(ax, linthresh=1e-5)
+       if any(np.any(line.get_ydata() < 0) for line in ax.lines):
+           style.symlog(ax, linthresh=1e-5)
+           ax.set_xscale("log")
+       else:
+           style.loglog(ax)
 
    plt.tight_layout()
    plt.show()
+
+The tidal torquing amplitude changes both E-mode and B-mode
+predictions. Cross-correlations with tidal alignment and
+density weighting mean that changing its sign need not
+produce identical intrinsic--intrinsic spectra.
+
+Setting the tidal torquing amplitude to zero does not recover
+NLA when the density weighting contribution remains present.
 
 
 Tidal alignment density weighting
@@ -206,14 +244,20 @@ while holding the other amplitudes fixed.
        for ax, key in zip(axes, keys):
            power = spectra[key](k, a)
            if key == "matter_intrinsic":
-               power = -power
-           ax.plot(
-               k, power,
-               label=fr"$b_{{\rm TA}}={b_ta}$",
-           )
+               line, = ax.plot(
+                   k, np.where(power < 0, -power, np.nan),
+                   label=fr"$b_{{\rm TA}}={b_ta}$",
+               )
+               ax.plot(
+                   k, np.where(power > 0, power, np.nan),
+                   color=line.get_color(),
+                   linestyle="--",
+               )
+           else:
+               ax.plot(k, power, label=fr"$b_{{\rm TA}}={b_ta}$")
 
    labels = [
-       r"$-P_{\delta I}$",
+       r"$|P_{\delta I}|$",
        r"$P_{II}^{EE}$",
        r"$P_{II}^{BB}$",
    ]
@@ -223,17 +267,33 @@ while holding the other amplitudes fixed.
            xlabel=r"$k\ [\mathrm{Mpc}^{-1}]$",
            ylabel=label + r"$\ [\mathrm{Mpc}^3]$",
        )
-       ax.axhline(0, color="0.6", linewidth=0.8)
 
    axes[0].legend()
    for ax in axes:
-       style.symlog(ax, linthresh=1e-5)
+       if any(np.any(line.get_ydata() < 0) for line in ax.lines):
+           style.symlog(ax, linthresh=1e-5)
+           ax.set_xscale("log")
+       else:
+           style.loglog(ax)
 
    plt.tight_layout()
    plt.show()
 
 Alternatively, specify the density weighting amplitude
 directly using ``a1delta`` instead of ``b_ta``.
+
+Galaxy shapes are sampled at galaxy positions rather than
+uniformly throughout the matter distribution. Density weighting
+accounts for the coupling between the alignment field and
+galaxy density fluctuations.
+
+Changing this contribution modifies the scale dependence
+of the spectra and can partially mimic tidal torquing.
+Joint E-mode and B-mode measurements across scales may help
+distinguish these contributions.
+
+Setting the density weighting parameter to zero does not
+eliminate the B-mode contribution from tidal torquing.
 
 
 Intrinsic E-modes and B-modes
@@ -302,8 +362,24 @@ and B-mode power spectra.
        ax.legend()
 
    for ax in axes:
-       style.symlog(ax, linthresh=1e-5)
+       if any(np.any(line.get_ydata() < 0) for line in ax.lines):
+           style.symlog(ax, linthresh=1e-5)
+           ax.set_xscale("log")
+       else:
+           style.loglog(ax)
 
    plt.tight_layout()
    plt.show()
 
+The E-mode and B-mode spectra receive different combinations
+of the perturbative alignment contributions and can therefore
+exhibit different scale and redshift dependences.
+
+LA and NLA predict no intrinsic B-mode power within their
+standard prescriptions. TATT can generate B-modes through
+tidal torquing and density weighting.
+
+Intrinsic B-mode information can consequently provide
+additional sensitivity to alignment physics, although observed
+B-modes may also contain contributions unrelated to intrinsic
+alignments.

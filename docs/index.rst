@@ -27,6 +27,7 @@ tidal fields.
    conventions
    theory/index
    examples/index
+   related_software
    contributing
    api/index
    references

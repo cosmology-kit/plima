@@ -1,7 +1,7 @@
 LA and NLA power spectra
 ========================
 
-Compute linear alignment (LA) and nonlinear linear alignment
+Compute linear alignment (LA) and nonlinear alignment
 (NLA) power spectra using a CCL cosmology.
 
 See :doc:`../../theory/alignment` for the model definitions.
@@ -54,6 +54,12 @@ and intrinsic–intrinsic power spectra at a fixed redshift.
 
 The negative matter–intrinsic spectrum is plotted with its
 sign reversed to allow a logarithmic vertical axis.
+
+Within NLA, all three spectra have the same scale dependence
+at fixed redshift. Their relative normalisations are determined
+by the intrinsic alignment response, which enters linearly in
+the matter--intrinsic spectrum and quadratically in the
+intrinsic--intrinsic spectrum.
 
 
 LA versus NLA
@@ -112,6 +118,15 @@ alignment amplitude.
 
    plt.tight_layout()
    plt.show()
+
+LA uses the linear matter power spectrum, whereas NLA replaces
+it with the nonlinear matter power spectrum. The predictions
+therefore approach one another on large scales and differ as
+nonlinear matter clustering becomes important.
+
+Changing the alignment amplitude rescales the spectra but
+cannot generally reproduce the scale-dependent difference
+between LA and NLA.
 
 
 Redshift evolution
@@ -175,6 +190,15 @@ single power spectrum calculation.
 
    plt.tight_layout()
    plt.show()
+
+The redshift evolution reflects three ingredients: the evolving
+matter power spectrum, the growth-dependent alignment response
+and the explicit redshift dependence of the alignment amplitude.
+
+Consequently, evolution of the IA power spectra cannot be
+attributed solely to the explicit redshift exponent. Measurements
+across redshift can help distinguish these effects when the
+underlying cosmology is independently constrained.
 
 
 Alignment amplitude dependence
@@ -242,3 +266,12 @@ sign of the intrinsic alignment spectra.
 
 Positive and negative amplitudes of equal magnitude produce
 identical intrinsic–intrinsic spectra in LA and NLA.
+
+The matter--intrinsic spectrum retains information about the
+sign of the alignment response, whereas the intrinsic--intrinsic
+spectrum is insensitive to its sign.
+
+Combining the two spectra can therefore resolve this sign
+ambiguity in principle. However, population models producing
+identical effective alignment amplitudes remain indistinguishable
+within the same LA or NLA prescription.

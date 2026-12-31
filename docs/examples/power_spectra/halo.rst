@@ -101,6 +101,16 @@ using the same central alignment amplitude.
    plt.tight_layout()
    plt.show()
 
+The halo model introduces correlations involving satellite
+galaxies in addition to the large-scale alignment response.
+
+The full prescription separates one-halo and two-halo
+contributions, whereas the windowed prescription combines
+a damped NLA spectrum with a windowed one-halo contribution.
+
+The differences relative to NLA are generally scale dependent
+and cannot be absorbed into a single overall alignment amplitude.
+
 
 Individual halo contributions
 -----------------------------
@@ -183,12 +193,26 @@ using ``halo_pk_components``.
    )
 
    for ax in axes:
-       style.loglog(ax)
+       style.symlog(ax, linthresh=1e-5)
+       ax.set_xscale("log")
+       ax.axhline(0, color="0.6", linewidth=0.8)
        ax.set_xlabel(r"$k\ [\mathrm{Mpc}^{-1}]$")
        ax.legend(fontsize=9)
 
    plt.tight_layout()
    plt.show()
+
+One-halo contributions describe correlations within the same
+halo, while two-halo contributions describe correlations
+between different haloes.
+
+The central--satellite cross-spectrum enters the total
+intrinsic--intrinsic spectrum with a factor of two, accounting
+for both orderings of the correlated galaxy populations.
+
+The relative importance of these contributions depends on
+scale, galaxy occupation and the central and satellite
+alignment prescriptions.
 
 
 Satellite alignment amplitude
@@ -256,6 +280,18 @@ central alignment amplitude and radial slope fixed.
    plt.tight_layout()
    plt.show()
 
+Increasing the satellite alignment amplitude changes the
+relative importance of satellite and central contributions.
+
+Satellite shape correlations enter linearly in the one-halo
+matter--intrinsic spectrum and quadratically in the one-halo
+satellite--satellite spectrum. The total spectra also contain
+other contributions.
+
+Uncertainty in satellite occupation can mimic changes in
+satellite alignment strength. Independent constraints on galaxy
+occupation can help distinguish these effects.
+
 
 Satellite radial dependence
 ---------------------------
@@ -317,6 +353,16 @@ the one-halo contributions.
 
    plt.tight_layout()
    plt.show()
+
+The radial slope controls how satellite alignment strength
+varies with distance from the halo centre. Its Fourier-space
+response therefore changes the scale dependence of the
+one-halo spectra.
+
+The radial slope and satellite alignment amplitude can be
+partially degenerate over a restricted range of wavenumbers.
+Measurements over a wider range of scales can help distinguish
+the profile shape from its overall normalisation.
 
 
 Windowed halo contributions
@@ -394,6 +440,15 @@ separately using ``halo_windowed_pk``.
    plt.tight_layout()
    plt.show()
 
+The window functions suppress the one-halo contribution on
+large scales and damp the NLA contribution on small scales.
+They control the transition between the two descriptions.
+
+The transition scales are modelling parameters rather than
+independent alignment amplitudes. Their variation can mimic
+changes in the relative strength of the NLA and one-halo
+contributions around the transition region.
+
 
 Angular power spectra
 ---------------------
@@ -402,8 +457,9 @@ Project the three-dimensional intrinsic alignment spectra into
 angular power spectra using CCL weak lensing tracers.
 
 The intrinsic alignment response is already included in the
-PLIMA power spectra, so the intrinsic tracer uses
-``use_A_ia=False`` and a unit alignment bias.
+PLIMA power spectra. We use :func:`plima.make_ccl_ia_tracer`
+to construct an intrinsic-only tracer with unit alignment bias,
+avoiding double counting of the alignment response.
 
 .. plot::
    :include-source: True
@@ -412,7 +468,7 @@ PLIMA power spectra, so the intrinsic tracer uses
    import numpy as np
    import pyccl as ccl
 
-   from plima import ia_pk, style
+   from plima import ia_pk, make_ccl_ia_tracer, style
 
    style.apply()
 
@@ -433,12 +489,8 @@ PLIMA power spectra, so the intrinsic tracer uses
        dndz=(z_source, nz),
    )
 
-   ia_tracer = ccl.WeakLensingTracer(
-       cosmo,
-       dndz=(z_source, nz),
-       has_shear=False,
-       ia_bias=(z_source, np.ones_like(z_source)),
-       use_A_ia=False,
+   ia_tracer = make_ccl_ia_tracer(
+       cosmo, z_source, nz,
    )
 
    models = {
@@ -497,3 +549,16 @@ PLIMA power spectra, so the intrinsic tracer uses
 
    plt.tight_layout()
    plt.show()
+
+Projection combines contributions from a range of physical
+scales and redshifts according to the tracer kernels.
+Consequently, differences in the three-dimensional spectra
+need not appear at a single corresponding angular scale.
+
+Measurements using different tomographic selections probe
+different combinations of these contributions and can help
+distinguish the alignment prescriptions.
+
+The matter--intrinsic projection shown here represents one
+GI ordering, rather than the sum of the GI and IG contributions
+to the full cosmic shear spectrum.
