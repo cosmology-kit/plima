@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.2.0 (2027-01-02)
+
 - Add the public PLIMA plotting style and pastel color palette.
 - Add continuous and discrete colormaps and color sampling utilities.
 - Make Matplotlib and CMasher mandatory dependencies.
@@ -19,7 +21,7 @@
 - Add luminosity and broken luminosity power-law alignment models.
 - Add redshift evolving halo mass alignment models.
 - Add composable galaxy population alignment models.
-- Require LFKit 1.2.0 or newer.
+- Require LFKit 1.3.0 or newer.
 - Make Binny an optional tomography dependency.
 - Delegate luminosity function averages and population fractions to LFKit.
 - Remove the redundant red fraction wrapper.
@@ -74,6 +76,12 @@
 - Drop Python 3.10 and add Python 3.14 support.
 - Expand scientific and cross-backend regression tests.
 - Update installation instructions and documentation workflows.
+
+- Expand scientific theory and modelling examples.
+- Add custom model registration examples.
+- Add conditional luminosity function modelling examples.
+- Add interactive halo model alignment and angular power spectra.
+- Add intrinsic alignment animations and related software documentation.
 
 ## 0.1.4 (2026-07-05)
 
