@@ -1,0 +1,16 @@
+plima.style
+===========
+
+.. automodule:: plima.style
+
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      apply
+      get_colors
+      loglog
+      pastelize
+      symlog
+   

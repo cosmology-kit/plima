@@ -1,0 +1,11 @@
+:root {
+  color-scheme: light dark;
+  --plima-purple: light-dark(#91679f, #bda4c5);
+  --plima-blue: light-dark(#8f8ebe, #bcbbd8);
+}
+[data-theme='light'] {
+  color-scheme: light;
+}
+[data-theme='dark'] {
+  color-scheme: dark;
+}

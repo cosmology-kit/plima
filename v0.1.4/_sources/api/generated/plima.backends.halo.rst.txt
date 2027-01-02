@@ -1,0 +1,15 @@
+plima.backends.halo
+===================
+
+.. automodule:: plima.backends.halo
+
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      halo_central_response
+      halo_pk_components
+      halo_windowed_pk
+      make_halo_pk
+   

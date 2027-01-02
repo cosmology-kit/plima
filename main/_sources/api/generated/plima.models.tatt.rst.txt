@@ -1,0 +1,15 @@
+plima.models.tatt
+=================
+
+.. automodule:: plima.models.tatt
+
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      ta_amps
+      tatt_amps
+      tatt_coeffs
+      tt_amps
+   
