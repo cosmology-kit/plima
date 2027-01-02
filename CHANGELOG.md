@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-## 0.2.0 (2027-01-02)
+## 0.2.1 (2027-01-02)
 
 - Add the public PLIMA plotting style and pastel color palette.
 - Add continuous and discrete colormaps and color sampling utilities.
@@ -82,6 +82,10 @@
 - Add conditional luminosity function modelling examples.
 - Add interactive halo model alignment and angular power spectra.
 - Add intrinsic alignment animations and related software documentation.
+
+## 0.2.0 (2026-12-25) [YANKED]
+
+- Accidental release, subsequently yanked from PyPI.
 
 ## 0.1.4 (2026-07-05)
 
