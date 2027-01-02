@@ -2,7 +2,7 @@ cff-version: 1.2.0
 message: "If you use PLIMA, please cite it as below."
 title: "PLIMA: Python Library for Intrinsic alignment Models and Amplitudes"
 type: software
-version: "0.2.0"
+version: "0.2.1"
 
 authors:
   - given-names: "Nikolina"

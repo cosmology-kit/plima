@@ -87,7 +87,7 @@ If you use PLIMA in your research, please cite it.
   title   = {PLIMA: Python Library for Intrinsic alignment Models and Amplitudes},
   author  = {Šarčević, Nikolina},
   year    = {2026},
-  version = {0.2.0},
+  version = {0.2.1},
   url     = {https://github.com/cosmology-kit/plima}
 }
 ```
